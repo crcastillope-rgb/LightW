@@ -1,9 +1,9 @@
-const V='mis-rutinas-1.3.0',RT='mis-rutinas-extra';
-const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','favicon-32.png'],OPT=['badge-96.png'];
+const V='mis-rutinas-1.5.0',RT='mis-rutinas-extra';
+const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','favicon-32.png'],OPT=['badge-96.png','m3d.js','three.module.min.js','body.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'}))).then(()=>Promise.all(OPT.map(u=>c.add(new Request(u,{cache:'reload'})).catch(()=>{}))))))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!==RT).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
-  if(u.origin===location.origin){e.respondWith((async()=>{const c=await caches.open(V);let m=await c.match(r,{ignoreSearch:true});if(!m&&r.mode==='navigate')m=await c.match('index.html');return m||fetch(r)})());return}
+  if(u.origin===location.origin){e.respondWith((async()=>{const c=await caches.open(V);let m=await c.match(r,{ignoreSearch:true});if(!m&&r.mode==='navigate')m=await c.match('index.html');return m||fetch(r).then(x=>{if(x&&x.ok&&/\.js$/.test(u.pathname))c.put(r,x.clone());return x})})());return}
   if(/^(fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)$/.test(u.hostname))e.respondWith((async()=>{const c=await caches.open(RT),m=await c.match(r),n=fetch(r).then(x=>{if(x&&(x.ok||x.type==='opaque'))c.put(r,x.clone());return x}).catch(()=>m);return m||n})());
 });
 /* Descanso en las notificaciones: la app avisa cuándo termina el descanso y aquí se lleva la cuenta,

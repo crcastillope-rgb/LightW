@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LightW: los 66 ejercicios en 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#140d1b;--card:#241830;--card2:#34253f;--ink:#fff;--mute:#b9aec5;--acc:#ff5a6a;--vio:#a78bfa;--line:#f3ecf8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.5 "Space Grotesk",system-ui,sans-serif;background:radial-gradient(120% 60% at 90% -10%,rgba(255,77,90,.45),transparent 60%),radial-gradient(110% 60% at -10% 105%,rgba(124,58,237,.45),transparent 60%),var(--bg) fixed}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{max-width:760px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:32px;line-height:1.05;letter-spacing:-.03em;margin:6px 0 4px}
+p{margin:0}.mute{color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 20px;margin-bottom:14px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 8px}
+.chips button{flex:none;min-height:42px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:var(--card2);color:var(--ink);font:600 15px "Space Grotesk",sans-serif;box-shadow:3px 3px 0 #050208;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--acc);color:#16060c}
+button:focus-visible{outline:3px solid var(--vio);outline-offset:2px}
+.btn{min-height:42px;padding:0 16px;border-radius:14px;border:2px solid var(--line);background:#fff;color:#16060c;font:700 15px "Space Grotesk",sans-serif;box-shadow:3px 3px 0 #050208;cursor:pointer}
+.btn.ghost{background:var(--card2);color:#fff}
+</style>
+<div class="top">
+  <div><p class="mute">LightW · galería para revisar el 3D (sírvela con python3 -m http.server)</p><h1>Así se verían los ejercicios</h1></div>
+</div>
+<div class="chips" id="chips" role="group" aria-label="Ejercicio"></div>
+<style>
+.card{background:var(--card);border:2.5px solid var(--line);border-radius:20px;box-shadow:6px 6px 0 #050208;padding:12px 12px 12px;display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.stage{position:relative;width:100%;aspect-ratio:1/1;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#22172b,#1a1122)}
+@media (max-width:520px){.stage{aspect-ratio:4/5}}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tip{position:absolute;left:10px;top:10px;padding:4px 10px;border-radius:999px;background:rgba(20,13,27,.7);border:1.5px solid rgba(243,236,248,.3);font-size:13px;color:var(--mute);pointer-events:none}
+.cue{min-height:26px;font-weight:600;text-align:center;font-size:17px}
+.row{display:flex;gap:10px;justify-content:center}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-weight:600;pointer-events:none}
+.err{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;color:var(--mute)}
+.roles{display:grid;gap:6px;font-size:15px}
+.roles p{display:flex;gap:8px;align-items:baseline}
+.roles i{flex:none;width:12px;height:12px;border-radius:4px;transform:translateY(1px)}
+.roles b{flex:none;font-weight:700}
+.roles span{color:var(--mute)}
+.avoid{background:var(--card2);border-radius:12px;padding:10px 12px;font-size:14px}
+.avoid b{display:block;margin-bottom:4px}
+.avoid ul{margin:0;padding-left:18px;color:var(--mute)}
+</style>
+<section class="card" aria-label="Modelo 3D">
+  <div class="stage"><canvas id="c3" aria-label="Maniquí 3D haciendo el ejercicio. Arrástralo para girarlo."></canvas><span class="tip" id="hint">Gíralo con el dedo</span><span class="load" id="load">Cargando modelo…</span></div>
+  <p class="cue" id="cue"></p>
+  <div class="roles" id="roles"></div>
+  <div class="avoid" id="avoid"></div>
+  <div class="row"><button class="btn" id="play" aria-pressed="false">Pausar</button><button class="btn ghost" id="reset">Volver a la vista inicial</button></div>
+</section>
+<p class="mute" style="margin-top:14px">Están los 66 ejercicios de LightW. Este mismo modelo ya está dentro de la app, en la ficha de cada ejercicio.</p>
+</main>
+<script src="../src/rig.js"></script>
+<script type="module">
+{
+const LIST=EX.map(e=>[e.id,e.n]);
+const NAME={serrato:'Serrato',recto_abd:'Recto abdominal',espalda_media:'Espalda media',trap_sup:'Trapecio superior',trap_med:'Trapecio medio',trap_inf:'Trapecio inferior',tfl:'Tensor de la fascia lata',delt_lat:'Deltoides lateral',delt_post:'Deltoides posterior',braquial:'Braquial',tri_larga:'Tríceps (cabeza larga)',tri_lat:'Tríceps (cabeza lateral)',braquiorradial:'Braquiorradial',flexores:'Flexores de la muñeca',extensores:'Extensores de la muñeca',recto_fem:'Recto femoral',isquio_lat:'Isquiotibiales laterales',isquio_med:'Isquiotibiales mediales',abductor:'Abductores',pecho:'Pecho',pecho_sup:'Pecho superior',pecho_med:'Pecho medio e inferior',serrato:'Serrato',abdomen:'Abdomen',recto_abd:'Recto abdominal',oblicuos:'Oblicuos',
+  espalda:'Espalda',dorsal:'Dorsales',espalda_media:'Espalda media',trapecio:'Trapecio',lumbar:'Zona lumbar',gluteo:'Glúteos',gluteo_mayor:'Glúteo mayor',gluteo_medio:'Glúteo medio',
+  hombro:'Hombros',delt_ant:'Deltoides anterior',biceps:'Bíceps',triceps:'Tríceps',antebrazo:'Antebrazos',cuadriceps:'Cuádriceps',aductores:'Aductores',aductor:'Aductores',
+  femoral:'Isquiotibiales',pantorrilla:'Pantorrillas',gemelos:'Gemelos',soleo:'Sóleo',tibial:'Tibial'};
+const byId=id=>{const e=EX.find(e=>e.id===id);return Object.assign({},e,e.r3||{})};
+const roles=document.getElementById('roles'),avoid=document.getElementById('avoid');
+const nm=k=>NAME[k]||k;
+function info(ex){const row=(c,t,l)=>l&&l.length?'<p><i style="background:'+c+'"></i><b>'+t+'</b><span>'+l.map(nm).join(', ')+'</span></p>':'';
+  roles.innerHTML=row('#ff5a6a','Principales',ex.m)+row('#ffa0ab','Ayudan',ex.m2)+row('#b39dff','Estabilizan',ex.m3);
+  avoid.innerHTML=ex.e&&ex.e.length?'<b>Evita</b><ul>'+ex.e.map(t=>'<li>'+t+'</li>').join('')+'</ul>':'';avoid.hidden=!(ex.e&&ex.e.length)}
+const chips=document.getElementById('chips'),play=document.getElementById('play'),cue=document.getElementById('cue'),cv=document.getElementById('c3');
+chips.innerHTML=LIST.map(([id,n])=>'<button data-id="'+id+'" aria-pressed="false">'+n+'</button>').join('');
+let m3=null;
+const done=e=>{const l=document.getElementById('load');if(l)l.textContent=e?'No se pudo cargar el modelo.':'';if(!e&&l)l.remove()};
+try{const mod=await import('../src/m3d.js');m3=mod.make3D(cv,{onReady:done,skAt,s0Of})}catch(e){document.getElementById('load').remove();cv.parentNode.insertAdjacentHTML('beforeend','<p class="err">Este navegador no pudo mostrar el 3D.</p>');document.getElementById('hint').remove()}
+let cur=null,phase=0,last=performance.now(),run=!matchMedia('(prefers-reduced-motion: reduce)').matches,vis=true;
+const setPlay=()=>{play.textContent=run?'Pausar':'Reproducir';play.setAttribute('aria-pressed',String(!run))};setPlay();
+play.addEventListener('click',()=>{run=!run;setPlay()});
+document.getElementById('reset').addEventListener('click',()=>{if(m3)m3.reset()});
+function setEx(id){cur=byId(id);phase=0;if(m3)m3.set(cur);info(cur);for(const b of chips.children)b.setAttribute('aria-pressed',String(b.dataset.id===id))}
+chips.addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)setEx(b.dataset.id)});
+new IntersectionObserver(es=>{for(const e of es)vis=e.isIntersecting}).observe(cv);
+setEx('squat');
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(run)phase=(phase+dt/tline(cur.a).T)%1;
+  const sk=skAt(cur.a,phase);if(m3&&vis)m3.draw(sk,now/1000);if(cue.textContent!==(sk.cue||''))cue.textContent=sk.cue||'';
+  requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

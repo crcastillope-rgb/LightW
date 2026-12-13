@@ -1,0 +1,13 @@
+{
+  "name": "lightw",
+  "private": true,
+  "description": "LightW: registro de gimnasio (app web instalable)",
+  "scripts": {
+    "build": "python3 build.py",
+    "test": "node test/smoke.js",
+    "fotos": "node tools/fotos.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}

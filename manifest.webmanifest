@@ -2,7 +2,7 @@
  "id": "./",
  "name": "LightW",
  "short_name": "LightW",
- "description": "Tu registro de gimnasio: rutinas sin límite, series, progreso y una animación de cada ejercicio.",
+ "description": "Tu registro de gimnasio: rutinas sin límite, series, progreso y un modelo 3D de cada ejercicio.",
  "lang": "es",
  "start_url": "./",
  "scope": "./",
