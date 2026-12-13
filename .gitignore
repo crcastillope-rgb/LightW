@@ -1,0 +1,14 @@
+# Lo que no se sube: se genera solo o es personal
+# npm install
+node_modules/
+package-lock.json
+# npm run fotos
+test/out/
+# python3 build.py artefacto (no se publica)
+artefacto.html
+# al regenerar el cuerpo 3D (body/mesh.py)
+body/sdf
+body/*.bin
+__pycache__/
+# respaldos de la app: son datos personales
+lightw-respaldo-*.json
