@@ -1,0 +1,29 @@
+/** Modelo de datos de LightW 2. Todo peso va en kg, toda fecha en milisegundos. */
+export type SetKind = 'normal' | 'warmup' | 'failure' | 'drop';
+/** Qué se registra: peso × repeticiones, peso corporal (con lastre opcional), tiempo o cardio. */
+export type Metric = 'weight' | 'body' | 'time' | 'cardio';
+export type Field = 'kg' | 'reps' | 'secs' | 'mins' | 'km';
+
+export interface SetData { kind: SetKind; kg?: number; reps?: number; secs?: number; mins?: number; km?: number; /** repeticiones que quedaban en reserva */ rir?: number }
+export interface WorkoutItem { ex: string; note?: string; ss?: number; sets: SetData[] }
+export interface Workout { id: string; name: string; rid?: string; start: number; end: number; /** hora de la última serie */ last?: number; note?: string; items: WorkoutItem[]; /** series hechas ÷ series planificadas */ done?: number }
+
+export interface RoutineItem { ex: string; /** segundos; vacío = el de Ajustes */ rest?: number; /** rango de repeticiones, ej. «8–12» */ range?: string; note?: string; ss?: number; sets: SetData[] }
+export interface Routine { id: string; name: string; folder?: string; /** 1 = lunes … 7 = domingo */ days: number[]; order: number; note?: string; created: number; updated: number; items: RoutineItem[] }
+
+export interface LiveSet extends SetData { ok?: boolean; at?: number; /** lo planificado, para comparar */ plan?: SetData }
+export interface LiveItem { ex: string; rest?: number; range?: string; note?: string; ss?: number; sets: LiveSet[] }
+export interface Live { id: string; name: string; rid?: string; start: number; updated: number; note?: string; items: LiveItem[]; last?: number; /** descanso en curso */ rest?: { end: number; total: number; i: number; j: number } | null; cur?: number }
+
+export interface CustomExercise { id: string; name: string; group: string; metric: Metric; gear?: string; muscles: string[]; like?: string; note?: string }
+export interface BodyEntry { d: string; kg?: number; fat?: number; muscle?: number; waist?: number; chest?: number; arm?: number; thigh?: number; hip?: number }
+/** Ajustes propios de cada ejercicio que se mantienen entre entrenos. */
+export interface ExercisePrefs { note?: string; bar?: number; step?: number; fav?: boolean; rest?: number }
+export interface Profile { rest: number; goal: number; sound: boolean; haptics: boolean; notify: boolean; awake: boolean; coach: boolean; rir: boolean; motion: 'auto' | 'less'; bar: number; plates: number[]; backup?: number; ex: Record<string, ExercisePrefs>; imported?: string; seen?: string; name?: string }
+
+export interface AppData { routines: Record<string, Routine>; customs: Record<string, CustomExercise>; workouts: Record<string, Workout>; body: BodyEntry[]; profile: Profile; live: Live | null }
+export const DEFAULT_PROFILE: Profile = { rest: 90, goal: 5, sound: true, haptics: true, notify: false, awake: true, coach: true, rir: false, motion: 'auto', bar: 20, plates: [25, 20, 15, 10, 5, 2.5, 1.25], ex: {} };
+export const emptyData = (): AppData => ({ routines: {}, customs: {}, workouts: {}, body: [], profile: { ...DEFAULT_PROFILE, ex: {} }, live: null });
+export const FIELDS: Record<Metric, Field[]> = { weight: ['kg', 'reps'], body: ['kg', 'reps'], time: ['secs'], cardio: ['mins', 'km'] };
+/** Lo mínimo para dar por hecha una serie. */
+export const NEEDS: Record<Metric, Field[]> = { weight: ['kg', 'reps'], body: ['reps'], time: ['secs'], cardio: ['mins'] };

@@ -1,0 +1,95 @@
+/** Entrenar: un ejercicio por página, meta del día arriba, descanso y botón grande abajo. */
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { advise } from '../core/coach';
+import { clock, duration, fmtKg, fmtTime, MIN, plural } from '../core/util';
+import { editLive, ex, index, live, prefs, profile, routines } from '../data/store';
+import { addExercises, addSet, addWarmup, begin, beginRoutine, discard, doneCount, finish, ghost, livePR, missing, moveItem, nextSet, pending, removeItem, removeSet, replaceItem, setField, setTag, setText, toggleSet, totals } from '../data/session';
+import { adjustRest, keepAwake, skipRest, startRest, wakeAudio } from '../ui/device';
+import { closePad, Keypad, pad } from '../ui/keypad';
+import { ask, Button, clearToast, cx, Icon, IconButton, menu, nice, prompt, Roll, SheetTop, toast, useClock, now } from '../ui/kit';
+import { buzz, calm, flipList, play, pulse, S } from '../ui/motion';
+import { close, closeKey, hasKey, openPage, openSheet, useLayer } from '../ui/nav';
+import { Pic } from '../ui/pic';
+import { edit, SetTable, shake, stamp, type SetsApi } from '../ui/sets';
+import { Sortable } from '../ui/sortable';
+import { editNote, openExercise, openPrefs, pickExercises } from './exercises';
+import { openSummary } from './summary';
+
+export const openLogger = (from?: Element | null) => openPage(() => <Logger />, { key: 'log', from, cls: 'log', label: 'Entreno en curso' });
+async function free(): Promise<boolean> { const l = live.value; if (!l) return true; const v = await ask('Ya tienes un entreno en curso', `«${nice(l.name)}», empezado a las ${fmtTime(l.start)}.`, [{ value: 'go', label: 'Seguir con ese', main: true }, { value: 'drop', label: 'Descartarlo y empezar otro', bad: true }]); if (v === 'go') openLogger(); if (v !== 'drop') return false; const undo = discard(); toast('Entreno descartado', 'Deshacer', undo); return true; }
+export async function startRoutine(id: string, from?: Element | null) { const r = routines.value[id]; if (!r || !(await free())) return; wakeAudio(); clearToast(); beginRoutine(r); buzz('ok'); openLogger(from); }
+export async function startEmpty(from?: Element | null) { if (!(await free())) return; wakeAudio(); begin('Entreno libre', []); openLogger(from); }
+export async function startItems(name: string, items: any[], rid?: string, from?: Element | null) { if (!(await free())) return; wakeAudio(); begin(name, items, rid); buzz('ok'); openLogger(from); }
+
+let pager: HTMLElement | null = null;
+const goTo = (i: number, smooth = true) => { editLive(l => (l.cur = i)); pager?.scrollTo({ left: i * pager.clientWidth, behavior: smooth && !calm() ? 'smooth' : 'auto' }); };
+/** Marca una serie: completa lo que falte, celebra el récord, parte el descanso y muestra lo que sigue. */
+function toggle(i: number, j: number, row: HTMLElement | null) {
+  const l = live.value!, it = l.items[i]; if (!it.sets[j].ok) { const f = missing(it, j); if (f) { buzz('bad'); shake(row); edit(api, i, j, f); return; } } wakeAudio(); const r = toggleSet(i, j), n = live.value!; closePad(); if (!r.ok) { buzz('tap'); return; }
+  const pr = livePR(n, i, j); buzz(pr ? 'pr' : 'ok'); requestAnimationFrame(() => stamp(row, !!pr)); if (pr) toast(pr.kind === 'kg' ? `Récord: ${fmtKg(pr.now)} kg en ${ex(it.ex).name}` : `Récord en ${ex(it.ex).name}`, undefined, undefined, true); if (r.rest) startRest(r.rest, i, j); else if (n.rest) skipRest();
+  const nx = nextSet(n, i, j); if (nx && nx[0] !== i && it.ss != null && n.items[nx[0]].ss === it.ss) setTimeout(() => goTo(nx[0]), 420);
+}
+export const api: SetsApi = { ns: 'live', mode: 'live', item: i => live.value?.items[i], set: setField, kind: (i, j, k) => editLive(l => { l.items[i].sets[j].kind = k; }), remove: (i, j) => { const undo = removeSet(i, j); toast('Serie borrada', 'Deshacer', undo); }, toggle, pr: (i, j) => !!live.value && !!livePR(live.value, i, j) };
+
+function Elapsed() { useClock(); return <Roll v={clock(now.value - (live.value?.start || now.value))} />; }
+function Logger() {
+  const l = live.value, layer = useLayer(), r = useRef<HTMLDivElement>(null), tm = useRef(0), n = l?.items.length || 0, cur = Math.min(l?.cur || 0, Math.max(0, n - 1));
+  useEffect(() => { keepAwake(true); return () => keepAwake(false); }, [profile.value.awake]);
+  useLayoutEffect(() => { pager = r.current; if (pager) pager.scrollLeft = cur * pager.clientWidth; return () => { pager = null; }; }, [!!n]);
+  // si cambió el orden o la cantidad de ejercicios, la página visible se acomoda al ejercicio actual
+  const order = l?.items.map(i => i.ex).join(); useLayoutEffect(() => { if (pager) pager.scrollLeft = cur * pager.clientWidth; }, [order]);
+  // si se cierra el entreno desde otro lado, esta página se va sola
+  useEffect(() => { if (!l && layer && !layer.closing.value) close(layer); }, [!l]); if (!l) return null;
+  const scroll = () => { clearTimeout(tm.current); tm.current = window.setTimeout(() => { if (!pager || !live.value) return; const i = Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth)); if (i !== live.value.cur && i < live.value.items.length) { closePad(); editLive(q => (q.cur = i)); } }, 70); };
+  const add = async () => { const ids = await pickExercises({ title: 'Agregar ejercicios', multi: true }); if (ids?.length) { const at = live.value!.items.length; addExercises(ids); setTimeout(() => goTo(at), 60); } };
+  return <div class="lg" data-nodrag={pad.value ? '' : undefined}><header class="lg-h"><IconButton icon="down" label="Minimizar el entreno" onClick={() => close(layer!)} /><button type="button" class="lg-n" onClick={async () => { const v = await prompt('Nombre del entreno', l.name); if (v?.trim()) editLive(q => { q.name = v.trim(); }); }}><b>{nice(l.name)}</b><small><Elapsed /></small></button><Button kind="paper" onClick={() => end()}>Terminar</Button></header>
+    {n ? <><Strip add={add} /><div class="pager" ref={r} onScroll={scroll} data-nodrag>{l.items.map((_, i) => <article class="xp" data-scroll key={i + l.items[i].ex} aria-hidden={i !== cur}>{Math.abs(i - cur) < 2 && <Exercise i={i} />}</article>)}</div></> : <div class="lg-0"><h2>Entreno libre</h2><p>Agrega lo que vayas haciendo. Si te gusta cómo quedó, al terminar lo puedes guardar como rutina.</p><Button kind="main" big icon="plus" onClick={add}>Agregar ejercicio</Button></div>}
+    {pad.value ? <Keypad /> : n ? <Dock i={cur} /> : null}</div>;
+}
+/** Tira con todos los ejercicios: dónde vas y cuánto falta en cada uno. */
+function Strip({ add }: { add: () => void }) {
+  const l = live.value!, r = useRef<HTMLDivElement>(null), cur = l.cur || 0; useEffect(() => { const s = r.current, e = s?.children[cur + 1] as HTMLElement | undefined; if (s && e) s.scrollTo({ left: e.offsetLeft - (s.clientWidth - e.offsetWidth) / 2, behavior: calm() ? 'auto' : 'smooth' }); }, [cur, l.items.length]);
+  return <div class="strip" ref={r} data-nodrag><button type="button" class="st st-b" aria-label="Ver y ordenar todos los ejercicios" onClick={openOverview}><Icon n="drag" s={22} /></button>{l.items.map((it, i) => { const k = doneCount(it), n = it.sets.length; return <button type="button" key={i} class={cx('st', i === cur && 'on', k === n && n && 'ok', it.ss != null && 'ss', it.ss != null && l.items[i + 1]?.ss === it.ss && 'ss-n')} aria-label={`${ex(it.ex).name}: ${k} de ${n} series`} aria-current={i === cur} onClick={() => { buzz('tap'); closePad(); goTo(i); }}><Pic e={ex(it.ex)} /><i style={{ '--p': n ? k / n : 0 }} />{k === n && n > 0 && <em><Icon n="check" s={13} w={4} /></em>}</button>; })}<button type="button" class="st st-b" aria-label="Agregar ejercicio" onClick={add}><Icon n="plus" s={24} /></button></div>;
+}
+function Exercise({ i }: { i: number }) {
+  const l = live.value!, it = l.items[i], e = ex(it.ex), p = prefs(it.ex), h = index.value.byEx.get(it.ex) || [], coach = useMemo(() => (profile.value.coach ? advise(e, h, it.sets.map(s => s.plan || s), it.range, p, l.start) : null), [it.ex, it.sets.length, h, p, profile.value.coach]), wu = it.sets.some(s => s.kind === 'warmup'), heavy = e.metric === 'weight' && it.sets.some((s, j) => !s.ok && (s.kg ?? ghost(it, j, 'kg') ?? 0) >= 30), mate = it.ss != null ? l.items.filter((x, k) => k !== i && x.ss === it.ss) : [];
+  return <><div class="xp-h"><button type="button" class="xp-p" data-card aria-label={`Ver cómo se hace ${e.name}`} onClick={q => openExercise(it.ex, q.currentTarget)}><Pic e={e} /></button><div class="xp-t"><h2>{e.name}</h2><p>{mate.length ? `Superserie con ${mate.map(x => ex(x.ex).name.toLowerCase()).join(' y ')}` : [e.gear, it.range && `${it.range} reps`].filter(Boolean).join(', ')}</p></div><IconButton icon="dots" label="Opciones del ejercicio" onClick={() => itemMenu(i)} /></div>
+    {(p.note || it.note) && <button type="button" class="fix" onClick={() => (p.note ? editNote(it.ex) : itemNote(i))}><Icon n="note" s={20} /><span>{[p.note, it.note].filter(Boolean).join('. ')}</span></button>}
+    {coach && <div class={cx('coach', 'mv-' + coach.move)}><b>{coach.title}</b>{coach.why && <span>{coach.why}</span>}</div>}
+    <SetTable a={api} i={i} /><div class="row xp-a"><Button icon="plus" onClick={() => { buzz('tap'); addSet(i); }}>Serie</Button>{!wu && heavy && <Button onClick={() => { const n = addWarmup(i); buzz('ok'); toast(n ? `Agregué ${plural(n, 'serie', 'series')} de calentamiento` : 'Ese peso no necesita calentamiento'); }}>Calentamiento</Button>}</div></>;
+}
+/** Barra de abajo: descanso en curso o el siguiente paso, siempre en el mismo lugar del pulgar. */
+function Dock({ i }: { i: number }) {
+  const l = live.value!, it = l.items[i], j = pending(it), n = j >= 0 ? null : nextSet(l, i, it.sets.length), r = useRef<HTMLDivElement>(null), rest = l.rest; useLayoutEffect(() => { play(r.current, { transform: ['translateY(40px)', 'none'], opacity: [0.4, 1] }, S.snap)?.finished.then(a => a.cancel()).catch(() => {}); }, [!!rest]);
+  const e = ex(it.ex), row = () => document.querySelector<HTMLElement>(`[data-row="live:${i}.${j}"]`), aim = (a: number, b: number) => { const q = l.items[a], s = q.sets[b], v: any = { kind: s.kind }; for (const f of ['kg', 'reps', 'secs', 'mins', 'km'] as const) v[f] = s[f] ?? ghost(q, b, f); return missing(q, b) ? '' : setText(ex(q.ex), v, fmtKg); };
+  return <div class={cx('dock', rest && 'resting')} ref={r}>{rest && <RestBar next={(() => { const q = nextSet(l, rest.i, rest.j); return q ? (q[0] !== rest.i ? `Luego ${ex(l.items[q[0]].ex).name.toLowerCase()}` : `Luego ${setTag(l.items[q[0]].sets, q[1], true)}${aim(q[0], q[1]) ? ': ' + aim(q[0], q[1]) : ''}`) : 'Fue la última serie'; })()} />}
+    {j >= 0 ? <button type="button" class="go" onClick={() => toggle(i, j, row())}><span><b>Marcar {setTag(it.sets, j, true)}</b><small>{aim(i, j) || (e.metric === 'time' ? 'Anota los segundos' : 'Anota peso y repeticiones')}</small></span><Icon n="check" s={30} w={3.4} /></button>
+      : n ? <button type="button" class="go nx" onClick={() => { buzz('tap'); goTo(n[0]); }}><Pic e={ex(l.items[n[0]].ex)} /><span><b>{ex(l.items[n[0]].ex).name}</b><small>Siguiente ejercicio</small></span><Icon n="right" s={28} w={3} /></button> : <button type="button" class="go" onClick={() => end()}><span><b>Terminar entreno</b><small>Hiciste todas las series</small></span><Icon n="trophy" s={28} /></button>}</div>;
+}
+function RestBar({ next }: { next: string }) {
+  useClock(); const r = live.value?.rest; if (!r) return null; const left = r.end - now.value, k = Math.max(0, Math.min(1, left / Math.max(1, r.total)));
+  return <div class={cx('rest', left <= 0 && 'end')} role="timer" aria-label="Descanso"><i style={{ transform: `scaleX(${k})` }} /><button type="button" onClick={() => adjustRest(-15)} aria-label="Quitar 15 segundos">−15</button><div><Roll v={left > 0 ? clock(left) : '¡Dale!'} /><small>{next}</small></div><button type="button" onClick={() => adjustRest(15)} aria-label="Sumar 15 segundos">+15</button><button type="button" class="sk" onClick={() => { buzz('tap'); skipRest(); }}>Saltar</button></div>;
+}
+async function itemNote(i: number) { const it = live.value!.items[i], v = await prompt('Nota de hoy', it.note || '', { text: 'Queda guardada solo en este entreno.', label: 'Nota', area: true }); if (v != null) editLive(l => { if (v.trim()) l.items[i].note = v.trim(); else delete l.items[i].note; }); }
+async function itemMenu(i: number) {
+  const l = live.value!, it = l.items[i], e = ex(it.ex), nx = l.items[i + 1], v = await menu(e.name, [{ value: 'swap', label: 'Cambiar por otro', text: 'Por ejemplo, si la máquina está ocupada', icon: 'swap' }, { value: 'note', label: it.note ? 'Editar la nota de hoy' : 'Escribir una nota de hoy', icon: 'note' }, { value: 'fix', label: prefs(it.ex).note ? 'Editar la nota fija' : 'Escribir una nota fija', text: 'Aparece cada vez que haces este ejercicio', icon: 'edit' }, { value: 'set', label: 'Barra, salto de peso y descanso', icon: 'timer' }, it.ss != null ? { value: 'un', label: 'Separar la superserie', icon: 'link' } : nx ? { value: 'ss', label: `Superserie con ${ex(nx.ex).name.toLowerCase()}`, text: 'Alternas entre los dos y descansas al final', icon: 'link' } : null, { value: 'del', label: 'Quitar de este entreno', icon: 'trash', bad: true }]);
+  if (v === 'swap') { const r = await pickExercises({ title: 'Cambiar por…', like: it.ex }); if (r) { replaceItem(i, r[0]); toast(`Cambiado por ${ex(r[0]).name}`); if (it.sets.some(s => s.ok)) setTimeout(() => goTo(i + 1), 60); } } else if (v === 'note') itemNote(i); else if (v === 'fix') editNote(it.ex); else if (v === 'set') openPrefs(it.ex, { get: () => live.value?.items[i]?.rest, set: r => editLive(q => { q.items[i].rest = r; }) });
+  else if (v === 'ss') editLive(q => { const a = q.items[i], b = q.items[i + 1], id = b.ss ?? Math.max(0, ...q.items.map(x => x.ss || 0)) + 1; a.ss = b.ss = id; }); else if (v === 'un') editLive(q => { const s = q.items[i].ss; delete q.items[i].ss; const g = q.items.filter(x => x.ss === s); if (g.length === 1) delete g[0].ss; }); else if (v === 'del') { const undo = removeItem(i); toast('Ejercicio quitado', 'Deshacer', undo); }
+}
+/** Vista de todo el entreno, para saltar, ordenar o quitar. */
+function openOverview() {
+  const B = () => { const l = live.value, box = useRef<HTMLDivElement>(null), layer = useLayer(); if (!l) return null; return <><SheetTop title="Todo el entreno" text={(() => { const t = totals(l); return `${t.ok} de ${t.all} series hechas`; })()} /><div class="ov" data-scroll ref={box}><Sortable items={l.items} keyOf={(x, i) => x.ex + i} onMove={moveItem} render={(it, i, handle) => <div class={cx('ov-r', i === (l.cur || 0) && 'on', it.ss != null && 'ss')} data-key={it.ex + i}><button type="button" class="ov-b" onClick={() => { close(layer!); goTo(i, false); }}><Pic e={ex(it.ex)} /><span><b>{ex(it.ex).name}</b><small>{doneCount(it)} de {plural(it.sets.length, 'serie', 'series')}</small></span></button><IconButton icon="x" label={`Quitar ${ex(it.ex).name}`} s={20} onClick={() => { const f = flipList(box.current), undo = removeItem(i); f(); toast('Ejercicio quitado', 'Deshacer', undo); }} />{handle}</div>} /></div><div class="ask-b"><Button wide icon="note" onClick={async () => { const v = await prompt('Nota del entreno', live.value?.note || '', { label: 'Nota', area: true, placeholder: 'Cómo te sentiste, qué cambiar…' }); if (v != null) editLive(q => { if (v.trim()) q.note = v.trim(); else delete q.note; }); }}>{l.note ? 'Editar nota del entreno' : 'Nota del entreno'}</Button><Button wide kind="bad" onClick={async () => { if ((await ask('¿Descartar el entreno?', 'No se guardará nada de lo que anotaste hoy.', [{ value: 'y', label: 'Descartar', bad: true }, { value: 'n', label: 'Seguir entrenando' }])) !== 'y') return; const undo = discard(); toast('Entreno descartado', 'Deshacer', undo); }}>Descartar entreno</Button></div></>; };
+  openSheet(() => <B />, { label: 'Todo el entreno', key: 'ov' });
+}
+/** Cierre: pregunta por lo que falta y por la hora si quedó abierto de más. */
+async function end() {
+  closePad(); const l = live.value; if (!l) return; const t = totals(l); if (!t.any) { const v = await ask('Todavía no marcas ninguna serie', undefined, [{ value: 'go', label: 'Seguir entrenando', main: true }, { value: 'x', label: 'Descartar entreno', bad: true }]); if (v === 'x') { const undo = discard(); toast('Entreno descartado', 'Deshacer', undo); } return; }
+  if (t.ok < t.all) { const v = await ask(`Te faltan ${plural(t.all - t.ok, 'serie', 'series')}`, 'Se guarda solo lo que marcaste.', [{ value: 'go', label: 'Terminar igual', main: true }, { value: 'no', label: 'Seguir entrenando' }]); if (v !== 'go') return; }
+  let at = Date.now(); if (l.last && at - l.last > 25 * MIN) { const v = await ask('¿A qué hora terminaste?', `Tu última serie fue a las ${fmtTime(l.last)}.`, [{ value: 'last', label: `A las ${fmtTime(l.last + MIN)}, ${duration(l.last + MIN - l.start)} de entreno`, main: true }, { value: 'now', label: `Recién, ${duration(at - l.start)}` }]); if (!v) return; if (v === 'last') at = l.last + MIN; }
+  skipRest(); const w = finish(at); if (!w) return; buzz('pr'); if (hasKey('log')) closeKey('log'); setTimeout(() => openSummary(w.id, true), 260);
+}
+/** Barrita flotante con el entreno en curso, cuando no estás en la pantalla de entrenar. */
+export function MiniPlayer() {
+  useClock(); const l = live.value, r = useRef<HTMLButtonElement>(null); useEffect(() => { pulse(r.current); }, [!!l]); if (!l) return null; const left = (l.rest?.end || 0) - now.value, t = totals(l);
+  return <button type="button" class={cx('mp', left > 0 && 'resting')} data-card ref={r} onClick={e => openLogger(e.currentTarget)}><i style={{ transform: `scaleX(${left > 0 ? left / Math.max(1, l.rest!.total) : t.all ? t.ok / t.all : 0})` }} /><span><b>{nice(l.name)}</b><small>{left > 0 ? 'Descanso' : `${t.ok} de ${t.all} series`}</small></span><em><Roll v={clock(left > 0 ? left : now.value - l.start)} /></em><Icon n="up" s={22} w={2.8} /></button>;
+}

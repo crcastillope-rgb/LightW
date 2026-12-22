@@ -11,45 +11,43 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 ## Dónde está cada cosa
 | Ruta | Qué es |
 |---|---|
-| `src/index.src.html` | HTML y CSS (diseño). Los marcadores `/*RIG*/` y `/*APP*/` reciben los .js |
-| `src/app.js` | La app: rutinas, registro de series, descanso con aviso, historial, progreso, importar de Hevy o Strong (.csv/.xlsx), respaldo, compartir |
-| `src/rig.js` | Los 66 ejercicios (`EX`), sus animaciones 2D (`skAt`, `s0Of`, `tline`) y los músculos por rol (`ROLES3`) |
-| `src/m3d.js` | Visor 3D (three.js r170): pasa la pose 2D a un maniquí 3D con barras, mancuernas, poleas y bancos |
-| `src/three.module.min.js` | three.js r170. No se edita |
-| `src/body.js` | El cuerpo 3D ya esculpido. Lo genera `body/`; no se edita a mano |
-| `body/` | Cómo se esculpe el cuerpo: `spec.py` (formas y músculos), `sdf.c`, `mesh.py` |
-| `tools/` | `fotos.js` + `hoja.html` (fotos del 3D), `galeria.html` (los 66 ejercicios para mirar), `mkicons.py` (íconos) |
-| `test/` | `smoke.js` (prueba rápida), `datos-ejemplo.csv` (entrenos inventados) |
-| Raíz | Lo que se publica. `index.html`, `sw.js`, `manifest.webmanifest` y las copias de `m3d.js`, `three.module.min.js` y `body.js` las genera `build.py`. **No las edites a mano** |
+| `src/core/` | Cálculos sin pantalla: tipos (`types.ts`), récords y volumen (`stats.ts`), entrenador (`coach.ts`), nota (`grade.ts`), importar (`importers.ts`), limpieza, respaldos y paso de la versión 1 (`migrate.ts`), planes (`programs.ts`) |
+| `src/data/` | `persist.ts` (IndexedDB en el teléfono, cuenta de Claude en el artefacto), `store.ts` (estado con señales, guardado, copias, deshacer), `session.ts` (entreno en curso) |
+| `src/ui/` | Piezas: `nav.tsx` (pestañas, páginas, hojas y botón atrás), `motion.ts` (resortes y transiciones), `kit.tsx`, `keypad.tsx`, `sets.tsx`, `charts.tsx`, `bodymap.tsx`, `pic.tsx` (fotos y visor 3D), `device.ts` (descanso, avisos, instalar, archivos) |
+| `src/screens/` | Hoy, Rutinas, Entrenar (`logger`), Progreso, Ejercicios, Resumen, Compartir, Ajustes |
+| `src/engine/` | Maniquí 3D: `library.js` (66 ejercicios: textos, músculos y coreografía), `pose.ts`, `placement.ts` (agarre, pies y cámara de cada uno), `figure.ts` (three.js) |
+| `src/styles.css` | Todo el diseño. Los colores y medidas están en `:root` |
+| `public/` | Maniquí, letra e imágenes. `web/`: página, service worker, manifest e íconos |
+| `tools/` | `render/` (fotos del maniquí), `body/` (cómo se hizo el cuerpo), `mkicons.py` |
+| Raíz: `index.html`, `sw.js`, `manifest.webmanifest`, íconos y `app/` | **Lo genera `npm run build`. No lo edites a mano** |
 
 ## Cómo trabajar
-1. Cambia lo que haga falta en `src/` (o en `body/`).
-2. Si el cambio se nota en la app, sube `VER` en `build.py` (1.5.0 → 1.5.1 si es un arreglo, 1.6.0 si es algo nuevo). El caché del teléfono lleva ese número: si no cambia, el teléfono no se entera de la actualización.
-3. `python3 build.py`
-4. `npm install` (la primera vez) y `npm test`. Debe terminar en «Todo bien».
-5. Si tocaste el 3D o las poses: `npm run fotos` (o `node tools/fotos.js 0,0.4 squat bench`) y mira las imágenes de `test/out/`.
-6. Commit en español que diga qué cambió para el usuario. Incluye los archivos generados de la raíz junto con `src/`.
+1. `npm install` la primera vez.
+2. Cambia `src/` (o `web/`). `npm run check` revisa los tipos.
+3. Si el cambio se nota en la app, sube `version` en `package.json` (2.0.0 → 2.0.1 si es un arreglo, 2.1.0 si es algo nuevo). El caché del teléfono lleva ese número: sin subirlo, el teléfono no se entera.
+4. `npm run build` y `npm test`. Las pruebas usan datos inventados y un celular simulado.
+5. Si tocaste el 3D: `npm run hoja` (o `npm run hoja -- squat bench`) y mira `tmp-build/hoja.jpg`. Si cambió cómo se ve un ejercicio, `npm run fotos` rehace las imágenes de la app.
+6. Commit en español que diga qué cambió para el usuario, con los archivos generados incluidos. Los cambios grandes van en una rama con pull request.
 
 ## Reglas que no se rompen
-- **Datos del usuario.** En la versión web viven en localStorage con claves `mis-rutinas.v1.*`; la principal es `mis-rutinas.v1.s` (`rt` rutinas, `ex` ejercicios propios, `wo` entrenos). No cambies claves ni formato sin una migración que conserve todo: el dueño tiene más de cien entrenos guardados. El respaldo (`lightw-respaldo-AAAA-MM-DD.json`, con `app:'mis-rutinas'`) debe seguir leyendo respaldos viejos. `app.js` también tiene un modo para artefacto de Claude (`DB`, grupos `prof`, `body`, `act`, `rt`, `ex`, `wm`): no lo rompas.
-- **Actualizaciones.** El caché se llama `mis-rutinas-<versión>`. La app avisa que hay versión nueva y el usuario decide cuándo; no fuerces recargas.
-- **Privacidad.** El repo es público. Nunca subas exportaciones de Hevy, respaldos, capturas con datos reales ni nada personal. Para probar usa `test/datos-ejemplo.csv`.
-- **Derechos de autor.** No copies imágenes, videos ni textos de Hevy, MuscleWiki, Muscle & Motion ni ExRx. El botón de video solo abre una búsqueda en YouTube. ExRx prohíbe herramientas automáticas: no lo visites.
-- **Sin servidor.** Si algo nuevo necesita uno (cuentas, red social), propón el plan y espera el visto bueno antes de agregar servicios o claves.
-- **Cambios chicos.** El código es compacto (líneas largas, nombres cortos). Respeta ese estilo y no reformatees archivos completos.
+- **Datos del usuario.** Viven en IndexedDB `lightw` (`routines`, `customs`, `workouts`, `kv`, `snaps`); el entreno en curso se copia además en localStorage `lightw.live`. El dueño tiene más de cien entrenos: cualquier cambio de formato necesita una migración en `migrate.ts` con su prueba. Todo lo que se lee pasa por `toData`, que limpia y nunca lanza. Los datos de la versión 1 (localStorage `mis-rutinas.v1.*`, respaldos con `app:'mis-rutinas'`) se siguen leyendo y no se borran.
+- **Todo borrado se puede deshacer.** Las funciones `remove…` devuelven cómo volver atrás: ofrece «Deshacer» en el aviso.
+- **Botón atrás.** Páginas y hojas se abren con `openPage` / `openSheet` y se cierran con `close`; nunca toques `history` por fuera de `nav.tsx`.
+- **Actualizaciones.** El caché se llama `lightw-<versión>`. La app avisa y el dueño decide cuándo; no fuerces recargas.
+- **Privacidad.** El repo es público. Nunca subas exportaciones de Hevy, respaldos, capturas con datos reales ni nada personal. Para probar usa `tests/datos-ejemplo.csv`.
+- **Derechos de autor.** No copies imágenes, videos ni textos de Hevy, MuscleWiki, Muscle & Motion ni ExRx. El botón de video solo abre una búsqueda en YouTube. ExRx prohíbe herramientas automáticas: no lo visites. El maniquí es CC BY-SA: mantén el crédito (`CREDITOS.md` y Ajustes → Créditos).
+- **Sin servidor ni servicios externos.** La app no pide nada a otros sitios (la letra y three.js van incluidos). Si algo nuevo necesita uno, propón el plan y espera el visto bueno.
 
 ## Diseño
-- Oscuro con morado: fondo `#140d1b`, tarjetas `#251930` y `#34253f`, acento coral `#ff5a6a`, violeta `#a78bfa`, degradado `#ff5a6a → #8b5cf6`. Bordes claros (`#f3ecf8`) y sombras duras (`#050208`). Letra Space Grotesk. Las variables están en `:root` de `src/index.src.html`.
-- Pensado para teléfono (390×844), botones grandes, que se use con una mano.
-- Músculos en el 3D: principales coral `#ff5a6a`, los que ayudan rosa `#ffa0ab`, los que estabilizan violeta `#b39dff`. El maniquí no tiene cara.
+- **Lo que se toca tiene canto; lo que informa es plano.** Botones, celdas y chips llevan borde grueso abajo (`--e`, `--be`) y se hunden al presionar. No pongas bordes ni sombras a cosas que no se tocan.
+- **Cada color dice algo.** Coral `#ff5364`: lo que hay que hacer y el músculo principal. Violeta: descanso y apoyo. Dorado `#ffc555`: solo récords. Blanco papel: lo ya hecho (las series marcadas se ven «impresas»). El degradado coral-violeta va solo en el cartel principal.
+- **El peso se ve en la letra.** `heft()` engorda y ensancha la cifra según qué tan cerca está de tu máximo. Archivo es una letra variable: usa `font-weight` y `font-stretch`, no otra familia.
+- El movimiento responde a un toque y muestra de dónde sale cada cosa (tarjeta → página, foto que crece, cifras que ruedan). Nada se anima porque sí. Todo pasa por `motion.ts`, que respeta «Menos movimiento».
+- Textos: frases normales, sin mayúsculas sostenidas, sin puntos medios entre datos, sin flechas en los botones. Los errores dicen qué pasó y qué hacer.
+- Pensado para una mano en 360 a 430 px de ancho. Lo importante queda abajo, al alcance del pulgar.
+- El maniquí no tiene cara.
 
-## Modelo 3D
-- Cada ejercicio de `EX` tiene su animación 2D. `skAt(A, fase)` da el esqueleto de lado (`skS`) o de frente (`skF`). `m3d.js` lo lleva a 3D con IK de rodillas y codos y una tabla `PLACE` por ejercicio (postura, agarre, barra, banco y cámara).
-- La lista de músculos (`MUSCLES`) debe tener el mismo orden en `body/spec.py` y en `src/m3d.js`.
-- Para regenerar el cuerpo (tarda segundos):
-  `pip install -r body/requirements.txt && gcc -O3 -march=native -ffast-math -o body/sdf body/sdf.c -lm && python3 body/mesh.py && python3 build.py`
-- Si el 3D falla, la ficha vuelve sola al dibujo 2D. Mantén esa salida.
-
-## Pruebas
-- `npm test` sirve la raíz, abre la app en un Chrome sin pantalla (usa `CHROME_PATH` si existe), importa `test/datos-ejemplo.csv`, recarga y abre fichas de ejercicios (3D o 2D, video, músculos). Falla si hay errores en la consola.
-- Para mirar páginas a mano: `python3 -m http.server 8000` en la raíz y abre `/` o `/tools/galeria.html`.
+## Código
+- TypeScript estricto + Preact con señales. Estilo compacto (líneas largas): respétalo y no reformatees archivos completos.
+- Preact 11: los números en `style` necesitan unidad (`px`).
+- `npm run build -- carpeta --artefacto` arma la versión para publicar en Claude (sin service worker).

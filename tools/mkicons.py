@@ -1,7 +1,7 @@
 """Íconos de LightW (pesa blanca sobre degradado coral → violeta). Uso: pip install cairocffi && python3 tools/mkicons.py"""
 import os
 import cairocffi as cairo
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web')
 RED=(0xff/255,0x5a/255,0x6a/255)
 VIO=(0x8b/255,0x5c/255,0xf6/255)
 def rr(c,x,y,w,h,r):

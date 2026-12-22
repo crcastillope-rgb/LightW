@@ -1,4 +1,0 @@
-numpy>=2.0
-scipy>=1.11
-scikit-image>=0.22
-fast-simplification>=0.1.7
