@@ -1,0 +1,81 @@
+// Pruebas de los cálculos. Corren con: npm run unit
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { advise, barOf, insights, parseRange, platesFor, stepOf, warmup } from '../src/core/coach';
+import { BY_ID, LIBRARY, resolve, search, similar } from '../src/core/exercises';
+import { gradeOf } from '../src/core/grade';
+import { fixText, importRows, parseCSV, parseDate } from '../src/core/importers';
+import { cleanLive, cleanRoutine, cleanWorkout, counts, makeBackup, merge, readBackup, toCSV, toData } from '../src/core/migrate';
+import { PROGRAMS, programRoutines } from '../src/core/programs';
+import { buildIndex, e1rm, lastSets, muscleSets, sameSet, streak, volumeOf, weeks } from '../src/core/stats';
+import { emptyData, type SetData, type Workout } from '../src/core/types';
+import { addDays, ago, clock, dayKey, duration, joinY, startOfWeek, weekday } from '../src/core/util';
+
+const r = (id: string) => resolve(id, {}), T0 = new Date(2026, 5, 1, 19).getTime();
+const S = (kg: number, reps: number, kind: SetData['kind'] = 'normal'): SetData => ({ kind, kg, reps });
+const W = (id: string, day: number, items: [string, SetData[]][]): Workout => ({ id, name: 'Prueba', start: addDays(T0, day), end: addDays(T0, day) + 36e5, items: items.map(([ex, sets]) => ({ ex, sets })) });
+const ix = (ws: Workout[], bw = 80) => buildIndex(Object.fromEntries(ws.map(w => [w.id, w])), r, bw);
+
+test('fechas: la semana parte el lunes y aguanta el cambio de hora', () => {
+  assert.equal(weekday(new Date(2026, 11, 21).getTime()), 1); assert.equal(dayKey(startOfWeek(new Date(2026, 11, 20, 23, 59).getTime())), '2026-12-14');
+  for (const d of [new Date(2026, 8, 6, 12), new Date(2026, 3, 5, 12)]) { const s = startOfWeek(d.getTime()); assert.equal(weekday(s), 1); assert.equal(new Date(addDays(s, 7)).getHours(), 0); }
+  assert.equal(ago(addDays(T0, -1), T0), 'ayer'); assert.equal(clock(65000), '1:05'); assert.equal(clock(3725000), '1:02:05'); assert.equal(duration(65 * 6e4), '1 h 05 min'); assert.equal(joinY(['pecho', 'hombro', 'isquios']), 'pecho, hombro e isquios');
+});
+test('1RM y récords', () => {
+  assert.equal(e1rm(100, 1), 100); assert.equal(Math.round(e1rm(100, 10)), 133); assert.equal(e1rm(0, 10), 0);
+  const i = ix([W('a', 0, [['bench', [S(60, 12, 'warmup'), S(80, 8)]]]), W('b', 7, [['bench', [S(80, 9)]]]), W('c', 14, [['bench', [S(85, 5)]]]), W('d', 21, [['bench', [S(80, 9)]]])]);
+  assert.equal(i.prs.has('a'), false, 'la primera vez no es récord'); assert.equal(i.prs.get('b')![0].kind, '1rm'); assert.equal(i.prs.get('c')![0].kind, 'kg'); assert.equal(i.prs.has('d'), false); assert.equal(i.best.get('bench')!.kg, 85); assert.equal(i.byEx.get('bench')![0].w.id, 'd');
+});
+test('el calentamiento no cuenta ni en volumen ni en series', () => { const w = W('a', 0, [['bench', [S(60, 10, 'warmup'), S(80, 10)]]]); assert.equal(volumeOf(w, r), 800); assert.equal(muscleSets([w], r).zone.pecho, 1); assert.equal(muscleSets([w], r).zone.triceps, 0.5); });
+test('serie anterior: los calentamientos se emparejan entre sí', () => { const p = [S(40, 10, 'warmup'), S(60, 8), S(70, 6)], n = [S(0, 0, 'warmup'), S(0, 0, 'warmup'), S(0, 0), S(0, 0)]; assert.equal(sameSet(p, n, 0)!.kg, 40); assert.equal(sameSet(p, n, 1), null); assert.equal(sameSet(p, n, 2)!.kg, 60); assert.equal(sameSet(p, n, 3)!.kg, 70); });
+
+test('entrenador: suma repeticiones y después sube el peso', () => {
+  const plan = [S(80, 8), S(80, 8), S(80, 8)], one = ix([W('a', 0, [['bench', [S(80, 8), S(80, 8), S(80, 7)]]])]).byEx.get('bench')!, a = advise(BY_ID.get('bench')!, one, plan, '6–8', undefined, addDays(T0, 7));
+  assert.equal(a.move, 'rep'); assert.deepEqual(a.sets.map(s => s!.reps), [8, 8, 8]); assert.ok(a.sets.every(s => s!.kg === 80));
+  const full = ix([W('a', 0, [['bench', [S(80, 8), S(80, 8), S(80, 8)]]])]).byEx.get('bench')!, b = advise(BY_ID.get('bench')!, full, plan, '6–8', undefined, addDays(T0, 7)); assert.equal(b.move, 'up'); assert.equal(b.sets[0]!.kg, 82.5); assert.ok(b.sets[0]!.reps! >= 6 && b.sets[0]!.reps! <= 8);
+});
+test('entrenador: en pirámide solo empuja la serie pesada', () => {
+  const h = ix([W('a', 0, [['incline_bar', [S(60, 12, 'warmup'), S(70, 10), S(80, 8), S(90, 5)]]])]).byEx.get('incline_bar')!, a = advise(BY_ID.get('incline_bar')!, h, [S(60, 12, 'warmup'), S(70, 10), S(80, 8), S(90, 5)], undefined, undefined, addDays(T0, 5));
+  assert.deepEqual(a.sets.map(s => [s!.kg, s!.reps]), [[60, 12], [70, 10], [80, 8], [90, 6]]); assert.equal(a.sets[1]!.move, 'same'); assert.equal(a.sets[3]!.move, 'rep');
+});
+test('entrenador: vuelve suave tras una pausa, descarga si vienes bajando y avisa la primera vez', () => {
+  const h = ix([W('a', 0, [['squat', [S(120, 6)]]])]).byEx.get('squat')!; assert.equal(advise(BY_ID.get('squat')!, h, [S(120, 6)], undefined, undefined, addDays(T0, 40)).move, 'back');
+  const d = ix([W('a', 0, [['squat', [S(120, 8)]]]), W('b', 5, [['squat', [S(120, 8)]]]), W('c', 10, [['squat', [S(120, 6)]]]), W('d', 15, [['squat', [S(115, 5)]]])]).byEx.get('squat')!; assert.equal(advise(BY_ID.get('squat')!, d, [S(120, 6)], undefined, undefined, addDays(T0, 19)).move, 'back');
+  assert.equal(advise(BY_ID.get('squat')!, [], [S(0, 8)]).move, 'new');
+});
+test('rangos, salto de peso, discos y calentamiento', () => {
+  assert.deepEqual(parseRange('8–12'), [8, 12]); assert.deepEqual(parseRange('10 por pierna'), [10, 10]); assert.equal(parseRange(''), null); assert.equal(stepOf(BY_ID.get('bench')!, []), 2.5); assert.equal(stepOf(BY_ID.get('bench')!, [], { step: 1 }), 1);
+  assert.deepEqual(platesFor(100, 20, [25, 20, 15, 10, 5, 2.5, 1.25]).side, [25, 15]); assert.deepEqual(platesFor(82.5, 20, [20, 10, 5, 2.5, 1.25]).side, [20, 10, 1.25]); assert.equal(platesFor(83, 20, [20, 10, 5, 2.5, 1.25]).rest, 0.5); assert.equal(platesFor(15, 20, [10]).rest, -5);
+  const w = warmup(100, 20); assert.deepEqual(w.map(s => s.kg), [45, 65, 82.5]); assert.ok(w.every(s => s.kind === 'warmup')); assert.equal(barOf(BY_ID.get('skull')!, undefined, 20), 10); assert.equal(barOf(BY_ID.get('bench')!, undefined, 20), 20); assert.equal(barOf(BY_ID.get('legpress')!, undefined, 20), 0);
+});
+
+const V1 = { rt: { r1: { id: 'r1', name: 'Pierna', f: 'Mi semana', days: [4, 1], o: 2, items: [{ ex: 'squat', rest: 150, rr: '6–8', sets: [{ t: 'w', kg: 60, r: 10 }, { t: 'n', kg: 100, r: 8 }] }] } }, ex: { c1: { id: 'c1', n: 'Remo Hammer', g: 'espalda', ty: 'w', q: 'Máquina', m: ['espalda'], base: 'iso_row', note: '' } },
+  wo: { w1: { id: 'w1', name: 'Pierna', rid: 'r1', start: T0, end: T0 + 5e6, ls: T0 + 49e5, note: '', cp: 0.9, items: [{ ex: 'squat', note: 'bien', sets: [{ t: 'w', kg: 60, r: 10 }, { t: 'f', kg: 100, r: 8, pr: 1 }] }, { ex: 'plank', note: '', sets: [{ t: 'n', s: 60 }] }] } }, prof: { rest: 120, goal: 4, sound: 0, nt: 1, bk: 123 }, body: { e: [{ d: '2026-06-01', kg: 80.5 }] }, act: { id: 'a1', name: 'Pecho', start: T0, la: T0 + 1e6, re: 0, items: [{ ex: 'bench', rest: null, rr: '', note: '', sets: [{ t: 'n', tk: 80, tr: 8, kg: 80, r: 8, d: true }, { t: 'n', tk: 80, tr: 8, kg: null, r: null, d: false }] }] } };
+test('los datos de la versión 1 pasan completos a la 2', () => {
+  const d = toData(V1); assert.deepEqual(counts(d), { routines: 1, workouts: 1, customs: 1, body: 1 }); const w = d.workouts.w1; assert.equal(w.rid, 'r1'); assert.equal(w.last, T0 + 49e5); assert.equal(w.done, 0.9); assert.deepEqual(w.items[0].sets, [{ kind: 'warmup', kg: 60, reps: 10 }, { kind: 'failure', kg: 100, reps: 8 }]); assert.deepEqual(w.items[1].sets, [{ kind: 'normal', secs: 60 }]);
+  assert.deepEqual(d.routines.r1.days, [1, 4]); assert.equal(d.routines.r1.items[0].range, '6–8'); assert.equal(d.customs.c1.like, 'iso_row'); assert.equal(d.profile.rest, 120); assert.equal(d.profile.sound, false); assert.equal(d.profile.notify, true); assert.equal(d.live!.items[0].sets[0].ok, true); assert.deepEqual(d.live!.items[0].sets[1].plan, { kind: 'normal', kg: 80, reps: 8 }); assert.equal(d.live!.items[0].sets[1].kg, undefined);
+});
+test('respaldos: ida y vuelta, y lectura del formato antiguo', () => {
+  const d = toData(V1), b = readBackup(makeBackup(d)); assert.deepEqual(b.data.workouts, d.workouts); assert.deepEqual(b.data.routines, d.routines); assert.equal(b.data.live, null);
+  const old = readBackup(JSON.stringify({ app: 'mis-rutinas', v: 1, at: 5, ...V1 })); assert.equal(Object.keys(old.data.workouts).length, 1); assert.throws(() => readBackup('{"app":"otra"}')); assert.throws(() => readBackup('hola'));
+  const m = merge(d, { ...emptyData(), workouts: { x: { ...d.workouts.w1, id: 'x' } } }); assert.equal(Object.keys(m.workouts).length, 2); assert.equal(m.live, d.live); assert.match(toCSV(d, id => r(id).name), /Sentadilla con barra;2;al fallo;100;8/);
+});
+test('datos rotos no botan la app', () => {
+  for (const x of [null, undefined, 5, 'x', [], { workouts: [null, { start: 'x' }, { id: 1 }], routines: 'no', body: [{ d: 'ayer', kg: 80 }, { d: '2026-01-01', kg: 9999 }], profile: { goal: 99, plates: ['a'] } }]) { const d = toData(x); assert.equal(Object.keys(d.workouts).length, 0); assert.equal(d.body.length, 0); assert.equal(d.profile.goal, 5); assert.ok(d.profile.plates.length); }
+  assert.equal(cleanWorkout({ start: 5, items: [{ ex: 'bench', sets: [{ kg: '82,5', reps: -3 }] }] })!.items[0].sets[0].kg, 82.5); assert.equal(cleanLive({ items: [] }), null); assert.equal(cleanRoutine({ days: [0, 3, 3, 9] })!.days.length, 1);
+});
+test('importa el archivo de ejemplo de Hevy', () => {
+  const rows = parseCSV(readFileSync(new URL('./datos-ejemplo.csv', import.meta.url), 'utf8')), a = importRows(rows, emptyData()); assert.equal(a.workouts.length, 3); assert.equal(a.customs.length, 0); assert.equal(a.routines.length, 3);
+  const leg = a.workouts.find(w => /Pierna/.test(w.name))!; assert.deepEqual(leg.items.map(i => i.ex), ['squat', 'legpress', 'plank']); assert.equal(leg.items[2].sets[0].secs, 60); assert.equal(a.workouts[0].items.at(-1)!.sets[0].mins, 15);
+  const d = emptyData(); for (const w of a.workouts) d.workouts[w.id] = w; assert.equal(importRows(rows, d).skipped, 3, 'no duplica'); assert.throws(() => importRows([['a', 'b'], ['1', '2']], emptyData()));
+  assert.equal(fixText('MÃ¡quina'), 'Máquina'); assert.equal(dayKey(parseDate('10 dic 2026, 20:24')), '2026-12-10'); assert.equal(dayKey(parseDate('2026-12-10 20:24')), '2026-12-10');
+});
+test('biblioteca, búsqueda, alternativas y planes', () => {
+  assert.equal(LIBRARY.length, 66); for (const e of LIBRARY) { assert.ok(e.anim && e.main.length && e.steps.length, e.id); } assert.equal(search(LIBRARY, 'press banca')[0].group, 'pecho'); assert.equal(search(LIBRARY, 'sentadilla')[0].id, 'squat'); assert.ok(search(LIBRARY, 'biceps polea').some(e => e.id === 'cable_curl'));
+  assert.ok(similar(BY_ID.get('bench')!, LIBRARY).some(e => e.id === 'db_bench')); assert.ok(!similar(BY_ID.get('bench')!, LIBRARY).some(e => e.id === 'squat')); for (const p of PROGRAMS) { assert.equal(p.plan.length, p.days); for (const x of programRoutines(p, 0, id => r(id).metric)) for (const i of x.items) assert.ok(BY_ID.has(i.ex), i.ex); }
+});
+test('nota, racha, semanas y consejos', () => {
+  const ws = Array.from({ length: 10 }, (_, k) => W('w' + k, k * 4, [['bench', [S(80 + k, 8)]], ['squat', [S(100, 8)]]])), i = ix(ws), now = addDays(T0, 37); const g = gradeOf({ ...ws[9], done: 1 }, i, r); assert.ok(g.q >= 6 && g.q <= 7); assert.equal(g.prs, 1); assert.ok(gradeOf({ ...ws[9], done: 0.2 }, i, r).q < 5, 'un entreno a medias no llega a «Bueno»'); assert.ok(streak(i, now) >= 5); assert.equal(weeks(i, 6, now).length, 6);
+  const n = insights(i, r, 3, now); assert.ok(n.some(x => x.kind === 'up' && x.ex === 'bench')); assert.ok(n.some(x => x.kind === 'stall' && x.ex === 'squat')); assert.equal(lastSets(i, 'bench', 'w9')!.w.id, 'w8');
+});

@@ -1,29 +1,26 @@
-const V='mis-rutinas-1.5.0',RT='mis-rutinas-extra';
-const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','favicon-32.png'],OPT=['badge-96.png','m3d.js','three.module.min.js','body.js'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'}))).then(()=>Promise.all(OPT.map(u=>c.add(new Request(u,{cache:'reload'})).catch(()=>{}))))))});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!==RT).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
-self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
-  if(u.origin===location.origin){e.respondWith((async()=>{const c=await caches.open(V);let m=await c.match(r,{ignoreSearch:true});if(!m&&r.mode==='navigate')m=await c.match('index.html');return m||fetch(r).then(x=>{if(x&&x.ok&&/\.js$/.test(u.pathname))c.put(r,x.clone());return x})})());return}
-  if(/^(fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)$/.test(u.hostname))e.respondWith((async()=>{const c=await caches.open(RT),m=await c.match(r),n=fetch(r).then(x=>{if(x&&(x.ok||x.type==='opaque'))c.put(r,x.clone());return x}).catch(()=>m);return m||n})());
+/* Service worker de LightW: deja la app completa guardada para usarla sin internet, baja solo lo que cambió
+   entre versiones y lleva la cuenta del descanso en las notificaciones. Lo genera build.mjs: no editar a mano. */
+const V = 'lightw-2.0.0', F = {"index.html":["c1f198e543",1],"manifest.webmanifest":["0fc18fa723",1],"favicon-32.png":["7fd48a91fd",0],"icon-192.png":["1339fce660",0],"badge-96.png":["381f06b073",0],"app/app.css":["382e61eb36",1],"app/app.js":["c35b7cd794",1],"app/athlete-id.png":["dbf768c32f",0],"app/athlete-maps.webp":["033374de6a",0],"app/athlete.js":["3876afa9a8",0],"app/engine.js":["b3a9ff3bc1",0],"app/fonts/archivo.woff2":["e3a28eade2",1],"app/img/body-back.webp":["12b5eee4f1",0],"app/img/body-front.webp":["a7dcfd6e1a",0],"app/img/ex/abductor.webp":["3fb1cc712f",0],"app/img/ex/adductor.webp":["09a59b7314",0],"app/img/ex/bb_curl.webp":["2665894d48",0],"app/img/ex/bb_row.webp":["6032c948ae",0],"app/img/ex/bench.webp":["d0b49da1b8",0],"app/img/ex/bike.webp":["3eca06afac",0],"app/img/ex/boxing.webp":["dad56eaa50",0],"app/img/ex/bulgarian.webp":["928592c5cb",0],"app/img/ex/cable_cross.webp":["ef9f4ad10b",0],"app/img/ex/cable_curl.webp":["2f5b2104dd",0],"app/img/ex/cable_curl1.webp":["122b61a91b",0],"app/img/ex/cable_row.webp":["c25a4d51ee",0],"app/img/ex/calf.webp":["ac9e13931d",0],"app/img/ex/crunch.webp":["cad9dd67c9",0],"app/img/ex/cs_row.webp":["18afd407c7",0],"app/img/ex/db_bench.webp":["bd461d82a0",0],"app/img/ex/db_curl.webp":["0e12236783",0],"app/img/ex/db_row.webp":["be2e94902d",0],"app/img/ex/db_shoulder.webp":["0602debb01",0],"app/img/ex/deadlift.webp":["5ffb664a51",0],"app/img/ex/dips.webp":["9461496d04",0],"app/img/ex/face_pull.webp":["ed35a1d555",0],"app/img/ex/front_raise.webp":["80e97d9af4",0],"app/img/ex/glute_kick.webp":["49cfc49b73",0],"app/img/ex/hack.webp":["6bb1bd0a6f",0],"app/img/ex/hammer.webp":["33135d4e7a",0],"app/img/ex/hipthrust.webp":["4884d64703",0],"app/img/ex/hyperext.webp":["308a3ebd03",0],"app/img/ex/incline_bar.webp":["5cea9b2d3e",0],"app/img/ex/incline_db.webp":["d12b05179a",0],"app/img/ex/iso_low_row.webp":["5ea23eebdd",0],"app/img/ex/iso_row.webp":["582594cfa4",0],"app/img/ex/knee_raise.webp":["43bbe80e49",0],"app/img/ex/lateral.webp":["bd7f6a413b",0],"app/img/ex/lateral_cable.webp":["fcfd62bad0",0],"app/img/ex/latpull.webp":["1b3a444e36",0],"app/img/ex/latpull_close.webp":["96afde0b61",0],"app/img/ex/latpull_m.webp":["1b3a444e36",0],"app/img/ex/leg_raise.webp":["a904236265",0],"app/img/ex/legcurl.webp":["8abfb9c07f",0],"app/img/ex/legext.webp":["2f412a1793",0],"app/img/ex/legpress.webp":["c5ab75ce49",0],"app/img/ex/lunge.webp":["2f9338f73c",0],"app/img/ex/machine_fly.webp":["a54095ab9f",0],"app/img/ex/ohp.webp":["8e91a85274",0],"app/img/ex/overhead_ext.webp":["a2eac6d5f7",0],"app/img/ex/pecdeck.webp":["a54095ab9f",0],"app/img/ex/pendulum.webp":["315ea80cde",0],"app/img/ex/plank.webp":["e539917bb4",0],"app/img/ex/preacher.webp":["ff918ddf4c",0],"app/img/ex/pullup.webp":["ed1e87f817",0],"app/img/ex/pullup_w.webp":["ed1e87f817",0],"app/img/ex/pushdown.webp":["30f6f221dd",0],"app/img/ex/pushup.webp":["94a7ebe64a",0],"app/img/ex/rdl.webp":["179e94f161",0],"app/img/ex/rear_fly.webp":["1cf2e0fd94",0],"app/img/ex/rev_pushdown.webp":["430f09c8c7",0],"app/img/ex/rope_pushdown.webp":["b1daa90e44",0],"app/img/ex/run.webp":["2130fa92f6",0],"app/img/ex/shrug.webp":["bfeb5b1a6f",0],"app/img/ex/skull.webp":["955f8928b0",0],"app/img/ex/smith_ohp.webp":["df07bb3ae9",0],"app/img/ex/squat.webp":["d74b6d6978",0],"app/img/ex/stair.webp":["f872f006a9",0],"app/img/ex/tbar_cs.webp":["c3d7b80ea7",0],"app/img/ex/wrist_ext.webp":["cd0f8a1024",0]}, SC = self.registration.scope;
+const key = p => new URL(p + '?h=' + F[p][0], SC).href;
+async function store(c, p) {
+  const k = key(p), old = await caches.match(k); if (old) return c.put(k, old);
+  const r = await fetch(new Request(new URL(p, SC), { cache: 'reload' })); if (!r.ok) throw new Error(p); return c.put(k, r);
+}
+self.addEventListener('install', e => e.waitUntil((async () => { const c = await caches.open(V), l = Object.keys(F); await Promise.all(l.filter(p => F[p][1]).map(p => store(c, p))); await Promise.all(l.filter(p => !F[p][1]).map(p => store(c, p).catch(() => {}))); })()));
+self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k !== V) await caches.delete(k); await self.clients.claim(); })()));
+self.addEventListener('fetch', e => {
+  const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || !u.href.startsWith(SC)) return; const p = r.mode === 'navigate' ? 'index.html' : u.pathname.slice(new URL(SC).pathname.length); if (!F[p]) return;
+  e.respondWith((async () => { const c = await caches.open(V), m = await c.match(key(p)); if (m) return m; const x = await fetch(r); if (x.ok && x.status === 200 && r.mode !== 'navigate') c.put(key(p), x.clone()); return x; })());
 });
-/* Descanso en las notificaciones: la app avisa cuándo termina el descanso y aquí se lleva la cuenta,
-   aunque la app quede en segundo plano o con la pantalla bloqueada. */
-const SC=self.registration.scope,NO={tag:'rest',icon:'icon-192.png',badge:'badge-96.png',data:{u:SC}};
-let RS=null,G=0,Q=Promise.resolve();
-const q=f=>{const p=Q.then(f);Q=p.catch(()=>{});return p.catch(()=>-1)};
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const mmss=ms=>{const s=Math.max(0,Math.round(ms/1000));return(s/60|0)+':'+String(s%60).padStart(2,'0')};
-const wins=()=>self.clients.matchAll({type:'window',includeUncontrolled:true}).then(l=>l.filter(c=>c.url.startsWith(SC)));
-const shut=()=>self.registration.getNotifications({tag:'rest'}).then(l=>l.forEach(n=>n.close()));
-async function step(g){if(g!==G||!RS)return -1;
-  const seen=(await wins()).some(c=>c.visibilityState==='visible');if(g!==G||!RS)return -1;
-  const left=RS.end-Date.now(),body=RS.nx?'Sigue: '+RS.nx:'Toca para volver a la app';
-  if(left<=0){RS=null;if(seen||left<-6e4)await shut();else await self.registration.showNotification('¡Terminó el descanso!',{...NO,body,renotify:true,vibrate:[300,150,300]});return -1}
-  if(seen)await shut();else await self.registration.showNotification('Descanso: '+mmss(left),{...NO,body,silent:true});
-  const d=Math.round(left/1000);return d>0?left-(d-.5)*1000+30:left+30}
-async function loop(g){for(;;){const w=await q(()=>step(g));if(!(w>=0))return;await sleep(w)}}
-self.addEventListener('message',e=>{const d=e.data;if(d==='skip'){self.skipWaiting();return}
-  if(!d||d.t!=='rest')return;const g=++G,end=+d.end||0;
-  RS=end>Date.now()-6e4?{end,nx:String(d.nx||'').slice(0,120)}:null;
-  e.waitUntil(RS?loop(g):q(shut))});
-self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil((async()=>{for(const c of await wins())if(c.focus)try{return await c.focus()}catch(x){}if(self.clients.openWindow)return self.clients.openWindow(SC)})())});
+/* ---- descanso en las notificaciones ---- */
+const N = { tag: 'rest', icon: 'icon-192.png', badge: 'badge-96.png' }; let R = null, G = 0, Q = Promise.resolve();
+const q = f => { const p = Q.then(f); Q = p.catch(() => {}); return p.catch(() => -1); }, sleep = ms => new Promise(r => setTimeout(r, ms)), mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return ((s / 60) | 0) + ':' + String(s % 60).padStart(2, '0'); };
+const wins = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => l.filter(c => c.url.startsWith(SC))), shut = () => self.registration.getNotifications({ tag: 'rest' }).then(l => l.forEach(n => n.close()));
+async function step(g) {
+  if (g !== G || !R) return -1; const seen = (await wins()).some(c => c.visibilityState === 'visible'); if (g !== G || !R) return -1; const left = R.end - Date.now(), body = R.nx ? 'Sigue: ' + R.nx : 'Toca para volver a la app';
+  if (left <= 0) { R = null; if (seen || left < -6e4) await shut(); else await self.registration.showNotification('¡Terminó el descanso!', { ...N, body, renotify: true, vibrate: [300, 150, 300] }); return -1; }
+  if (seen) await shut(); else await self.registration.showNotification('Descanso: ' + mmss(left), { ...N, body, silent: true }); const d = Math.round(left / 1000); return d > 0 ? left - (d - 0.5) * 1000 + 30 : left + 30;
+}
+async function loop(g) { for (;;) { const w = await q(() => step(g)); if (!(w >= 0)) return; await sleep(w); } }
+self.addEventListener('message', e => { const d = e.data; if (d === 'skip') { self.skipWaiting(); return; } if (!d || d.t !== 'rest') return; const g = ++G, end = +d.end || 0; R = end > Date.now() - 6e4 ? { end, nx: String(d.nx || '').slice(0, 120) } : null; e.waitUntil(R ? loop(g) : q(shut)); });
+self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil((async () => { for (const c of await wins()) if (c.focus) try { return await c.focus(); } catch { /* sigue */ } if (self.clients.openWindow) return self.clients.openWindow(SC); })()); });

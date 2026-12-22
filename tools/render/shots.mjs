@@ -1,0 +1,13 @@
+/* Fotos del maniquí con el mismo visor de la app.
+   node tools/render/shots.mjs hoja [ids…]   → tmp-build/hoja.jpg con todos (o algunos) para revisarlos de una mirada. FASE=0…1 para otro momento
+   node tools/render/shots.mjs todo          → vuelve a crear las imágenes de la app; después: python3 tools/render/assets.py tmp-build/shots
+   node tools/render/shots.mjs ex squat …    → solo esas fotos */
+import { build } from 'esbuild'; import { mkdirSync, writeFileSync } from 'node:fs'; import { join } from 'node:path'; import { phone, serve } from '../../tests/util.mjs';
+const [mode = 'hoja', ...ids] = process.argv.slice(2), OUT = 'tmp-build/shots', PLAIN = { floor: false, mats: { shoe: '#cfc7dc', sole: '#8d82a3', sock: '#a79dbb', band: '#a79dbb' } }, VIEW = [['front', 0], ['back', Math.PI]], PH = 1.5;
+await build({ entryPoints: ['tools/render/entry.ts'], bundle: true, format: 'esm', outfile: 'tmp-build/render.js', logLevel: 'warning' });
+const srv = await serve('.'), { b, c } = await phone({ viewport: { width: 900, height: 1300 }, isMobile: false }), p = await c.newPage(); p.on('pageerror', e => console.log('error', e.message)); await p.goto(srv.url + 'tools/render/shots.html');
+const ready = async () => { await p.waitForFunction(() => window.T?.ready(), null, { timeout: 90000 }); const e = await p.evaluate(() => T.err()); if (e) throw new Error(e); }, save = (f, u) => { const d = join(OUT, f); mkdirSync(join(d, '..'), { recursive: true }); writeFileSync(d, Buffer.from(u.split(',')[1], 'base64')); }; await ready(); const all = await p.evaluate(() => T.ids()), t = Date.now();
+if (mode === 'hoja') { const u = await p.evaluate(([l, f]) => T.grid(l, f), [ids.length ? ids : all, process.env.FASE ? +process.env.FASE : null]); writeFileSync('tmp-build/hoja.jpg', Buffer.from(u.split(',')[1], 'base64')); }
+if (mode === 'ex' || mode === 'todo') for (const id of ids.length ? ids : all) save(`ex/${id}.png`, await p.evaluate(([i, s]) => T.shot(i, s), [id, 600]));
+if (mode === 'body' || mode === 'todo') { await p.evaluate(o => T.start({}, o), PLAIN); await ready(); for (const [n, v] of VIEW) save(`body/${n}.png`, await p.evaluate(([v, a]) => T.body(640, 1240, v, [], a), [v, PH])); await p.evaluate(o => T.start({ base: '#ffffff', main: '#ff0000' }, o), PLAIN); await ready(); const mus = await p.evaluate(() => T.muscles()); for (const [n, v] of VIEW) for (const m of ['none', ...mus]) save(`masks/${n}_${m}.png`, await p.evaluate(([v, m, a]) => T.body(640, 1240, v, m === 'none' ? [] : [m], a), [v, m, PH])); }
+console.log('listo en', Math.round((Date.now() - t) / 1000), 's'); await b.close(); srv.close();

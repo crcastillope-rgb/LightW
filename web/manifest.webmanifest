@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "LightW",
+  "short_name": "LightW",
+  "description": "Tu registro de gimnasio: rutinas, metas para cada serie, descanso, progreso y un maniquí 3D que muestra cada ejercicio.",
+  "lang": "es",
+  "categories": ["fitness", "health", "sports"],
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#160c1f",
+  "theme_color": "#160c1f",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Entrenar", "url": "./?ir=entrenar", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Progreso", "url": "./?ir=progreso", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}
