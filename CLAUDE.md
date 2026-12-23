@@ -11,16 +11,12 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 ## Dónde está cada cosa
 | Ruta | Qué es |
 |---|---|
-| `src/core/` | Cálculos sin pantalla: tipos (`types.ts`), récords y volumen (`stats.ts`), entrenador (`coach.ts`), nota (`grade.ts`), importar (`importers.ts`), limpieza, respaldos y paso de la versión 1 (`migrate.ts`), planes (`programs.ts`), objetivos (`goals.ts`), información de espalda con sus fuentes (`espalda.ts`) |
-| `src/data/` | `persist.ts` (IndexedDB en el teléfono, cuenta de Claude en el artefacto), `store.ts` (estado con señales, guardado, copias, deshacer), `session.ts` (entreno en curso), `photos.ts` (fotos, solo en el teléfono) |
+| `src/core/` | Cálculos sin pantalla: tipos (`types.ts`), récords y volumen (`stats.ts`), entrenador (`coach.ts`), nota (`grade.ts`), importar (`importers.ts`), limpieza, respaldos y paso de la versión 1 (`migrate.ts`), planes (`programs.ts`) |
+| `src/data/` | `persist.ts` (IndexedDB en el teléfono, cuenta de Claude en el artefacto), `store.ts` (estado con señales, guardado, copias, deshacer), `session.ts` (entreno en curso) |
 | `src/ui/` | Piezas: `nav.tsx` (pestañas, páginas, hojas y botón atrás), `motion.ts` (resortes y transiciones), `kit.tsx`, `keypad.tsx`, `sets.tsx`, `charts.tsx`, `bodymap.tsx`, `pic.tsx` (fotos y visor 3D), `device.ts` (descanso, avisos, instalar, archivos) |
-| `src/screens/` | Hoy, Rutinas, Entrenar (`logger`), cronómetro para aguantar (`hold`), Progreso, Ejercicios, Espalda y hombros (`espalda`), Objetivos, Cámara, Resumen, Compartir, Comunidad (`community`, `people`), Ajustes |
-| `src/games/` y `src/arena/` | Juegos del descanso. `games/rest.tsx` lleva el tiempo; `arena/` es el 3D de Corre y Pega; `ritmo.tsx` usa el visor de siempre |
-| `src/share/` | Imágenes para compartir: datos (`cards.ts`), dibujo (`draw.ts`) y plantillas (`templates.ts`) |
-| `src/social/` | Comunidad: servidor de verdad (`supa.ts`) y de muestra (`demo.ts`) con la misma forma (`types.ts`) |
-| `src/engine/` | Maniquí 3D: `library.js` (ejercicios de pesas: textos, músculos y coreografía), `mobility.js` (movilidad y postura), `pose.ts`, `placement.ts` (agarre, pies y cámara de cada uno), `figure.ts` (three.js). Hay 73 ejercicios en total |
-| `src/styles.css` | Junta las hojas: `base.css` (colores y medidas en `:root`), `games/games.css`, `compartir.css`, `comunidad.css`, `espalda.css` |
-| `servidor/` | Base de datos y función de la comunidad. Lee `servidor/LEEME.md` antes de tocarla |
+| `src/screens/` | Hoy, Rutinas, Entrenar (`logger`), Progreso, Ejercicios, Resumen, Compartir, Ajustes |
+| `src/engine/` | Maniquí 3D: `library.js` (66 ejercicios: textos, músculos y coreografía), `pose.ts`, `placement.ts` (agarre, pies y cámara de cada uno), `figure.ts` (three.js) |
+| `src/styles.css` | Todo el diseño. Los colores y medidas están en `:root` |
 | `public/` | Maniquí, letra e imágenes. `web/`: página, service worker, manifest e íconos |
 | `tools/` | `render/` (fotos del maniquí), `body/` (cómo se hizo el cuerpo), `mkicons.py` |
 | Raíz: `index.html`, `sw.js`, `manifest.webmanifest`, íconos y `app/` | **Lo genera `npm run build`. No lo edites a mano** |
@@ -52,7 +48,15 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 - Textos: frases normales, sin mayúsculas sostenidas, sin puntos medios entre datos, sin flechas en los botones. Los errores dicen qué pasó y qué hacer.
 - Pensado para una mano en 360 a 430 px de ancho. Lo importante queda abajo, al alcance del pulgar.
 - El maniquí no tiene cara.
-- Los ejercicios que no caben en un dibujo de lado (acostarse, girar, apoyarse) usan poses libres: `v:'x'` en `mobility.js`, con los campos de `engine/freepose.ts`. `tests/movilidad.test.ts` revisa que el cuerpo no flote ni atraviese el piso.
+
+## Lo que llegó con la versión 3
+- `src/games/` y `src/arena/`: juegos del descanso. `games/rest.tsx` lleva el tiempo; `arena/` es el 3D de Corre y Pega; `ritmo.tsx` usa el visor de siempre.
+- `src/share/`: imágenes para compartir, con sus datos (`cards.ts`), su dibujo (`draw.ts`) y las plantillas (`templates.ts`).
+- `src/social/` y `servidor/`: la comunidad. `supa.ts` habla con el servidor de verdad y `demo.ts` es una muestra con gente inventada. Lee `servidor/LEEME.md` antes de tocarla.
+- `src/engine/mobility.js`: siete ejercicios de movilidad (hay 73 en total). Los que no caben en un dibujo de lado usan poses libres: `v:'x'`, con los campos de `engine/freepose.ts`. `tests/movilidad.test.ts` revisa que el cuerpo no flote ni atraviese el piso.
+- `src/core/espalda.ts`: información de espalda y hombros, con sus fuentes. `goals.ts`: objetivos.
+- `src/data/photos.ts`: fotos de los entrenos, que se guardan solo en el teléfono.
+- `src/styles.css` ahora junta varias hojas: `base.css` (colores y medidas en `:root`), `games/games.css`, `compartir.css`, `comunidad.css` y `espalda.css`.
 
 ## Código
 - TypeScript estricto + Preact con señales. Estilo compacto (líneas largas): respétalo y no reformatees archivos completos.
