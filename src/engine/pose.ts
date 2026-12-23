@@ -1,5 +1,6 @@
 /* Motor de poses: cada ejercicio es una coreografía 2D (de lado o de frente) con fotogramas clave.
    De aquí sale el esqueleto que usa el visor 3D. Unidades ≈ cm; y crece hacia abajo; piso en y = 186. */
+import { pose as free } from './freepose';
 export type P = [number, number];
 const RAD = Math.PI / 180;
 export const V = (a: number): P => [Math.sin(a * RAD), -Math.cos(a * RAD)];
@@ -37,11 +38,12 @@ const lerp = (a: any, b: any, f: number): any => {
 };
 const ease = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * x);
 
-export interface Anim { v: 's' | 'f'; [k: string]: any }
+/** `v`: vista de lado (s), de frente (f) o pose libre en 3D (x, con las poses de freepose.ts). */
+export interface Anim { v: 's' | 'f' | 'x'; [k: string]: any }
 interface Seg { a?: any; b?: any; dur: number; cue?: string; dir?: number }
 export function timeline(A: Anim): { S: Seg[]; T: number } {
   if (A._tl) return A._tl;
-  const K = [A.k ? A.k[0] : null];
+  const K = [A.k ? (A.v === 'x' ? free(A.k[0]) : A.k[0]) : null];
   if (A.k) for (let i = 1; i < A.k.length; i++) K.push(merge(K[i - 1], A.k[i]));
   // el codo dobla siempre hacia el mismo lado: manda el último fotograma que lo dice
   if (!A.seq) for (const l of ['a1', 'a2', 'l1', 'l2']) { const k = K.map(x => x && x[l] && x[l].k).filter(x => x !== undefined); if (k.length > 1 && k.some(x => x !== k[0])) for (const x of K) if (x[l]) x[l] = { ...x[l], k: k[k.length - 1] }; }

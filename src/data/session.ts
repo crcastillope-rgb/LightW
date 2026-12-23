@@ -2,6 +2,7 @@
 import { advise, warmup, barOf } from '../core/coach';
 import { lastSets, prOf, sameSet, score, isWork, type Best, type PR } from '../core/stats';
 import { FIELDS, NEEDS, type Field, type Live, type LiveItem, type LiveSet, type Routine, type RoutineItem, type SetData, type Workout } from '../core/types';
+import { soft } from '../core/exercises';
 import { clone, uid } from '../core/util';
 import { bodyWeight, editLive, ex, index, live, prefs, profile, removeRoutine, routines, saveRoutine, saveWorkout, setLive } from './store';
 
@@ -36,7 +37,7 @@ export function restFor(l: Live, i: number, j: number): number {
 }
 /** Récord en vivo: contra tu historial y contra lo que ya hiciste hoy. */
 export function livePR(l: Live, i: number, j: number): PR | null {
-  const it = l.items[i], s = it.sets[j]; if (!s?.ok) return null; const m = ex(it.ex).metric, h = index.value.best.get(it.ex); if (!h) return null; const b: Best = { ...h }, bw = bodyWeight.value; for (let a = 0; a <= i; a++) if (l.items[a].ex === it.ex) for (const [k, q] of l.items[a].sets.entries()) { if (a === i && k >= j) break; if (!q.ok || !isWork(q)) continue; const v = score(m, q, bw); if (v > b.score) { b.score = v; b.set = q; } if ((q.reps || 0) > 0) b.kg = Math.max(b.kg, q.kg || 0); b.reps = Math.max(b.reps, q.reps || 0); b.secs = Math.max(b.secs, q.secs || 0); } return prOf(m, it.ex, s, b, bw);
+  const it = l.items[i], s = it.sets[j]; if (!s?.ok || soft(ex(it.ex))) return null; const m = ex(it.ex).metric, h = index.value.best.get(it.ex); if (!h) return null; const b: Best = { ...h }, bw = bodyWeight.value; for (let a = 0; a <= i; a++) if (l.items[a].ex === it.ex) for (const [k, q] of l.items[a].sets.entries()) { if (a === i && k >= j) break; if (!q.ok || !isWork(q)) continue; const v = score(m, q, bw); if (v > b.score) { b.score = v; b.set = q; } if ((q.reps || 0) > 0) b.kg = Math.max(b.kg, q.kg || 0); b.reps = Math.max(b.reps, q.reps || 0); b.secs = Math.max(b.secs, q.secs || 0); } return prOf(m, it.ex, s, b, bw);
 }
 /** Marca o desmarca. Al marcar, completa lo que falte con la meta. Devuelve el descanso que toca. */
 export function toggleSet(i: number, j: number): { ok: boolean; rest: number } {
@@ -45,7 +46,9 @@ export function toggleSet(i: number, j: number): { ok: boolean; rest: number } {
 export const setField = (i: number, j: number, f: Field | 'rir', v: number | undefined) => editLive(l => { const s = l.items[i].sets[j]; if (v == null) delete s[f]; else s[f] = v; });
 export function addSet(i: number) { editLive(l => { const s = l.items[i].sets, p = s[s.length - 1]; s.push({ kind: p?.kind === 'warmup' ? 'normal' : p?.kind === 'failure' ? 'normal' : p?.kind || 'normal', ...(p ? { plan: pick({ ...p.plan, ...pick(p), kind: 'normal' } as SetData) } : {}) }); }); }
 export const removeSet = (i: number, j: number) => { const c = clone(live.value!); editLive(l => { l.items[i].sets.splice(j, 1); }); return () => setLive(c); };
-export function addExercises(ids: string[], at?: number) { editLive(l => { const h = index.value; l.items.splice(at ?? l.items.length, 0, ...ids.map(id => { const last = lastSets(h, id); return withPlan({ ex: id, sets: last ? last.sets.map(s => ({ ...s })) : [{ kind: 'normal' }, { kind: 'normal' }, { kind: 'normal' }] }); })); }); }
+/** Series con las que parte un ejercicio nuevo. */
+export const freshSets = (id: string): SetData[] => { const e = ex(id); return Array.from({ length: e.metric === 'cardio' ? 1 : soft(e) ? 2 : 3 }, () => ({ kind: 'normal' as const, ...(soft(e) ? (e.metric === 'time' ? { secs: 20 } : { reps: 10 }) : {}) })); };
+export function addExercises(ids: string[], at?: number) { editLive(l => { const h = index.value; l.items.splice(at ?? l.items.length, 0, ...ids.map(id => { const last = lastSets(h, id); return withPlan({ ex: id, sets: last ? last.sets.map(s => ({ ...s })) : freshSets(id) }); })); }); }
 export const removeItem = (i: number) => { const c = clone(live.value!); editLive(l => { l.items.splice(i, 1); l.cur = Math.max(0, Math.min(l.cur || 0, l.items.length - 1)); l.rest = null; }); return () => setLive(c); };
 export function replaceItem(i: number, id: string) { editLive(l => { const o = l.items[i], done = o.sets.filter(s => s.ok), last = lastSets(index.value, id), n: RoutineItem = { ex: id, rest: o.rest, range: undefined, ss: o.ss, sets: last ? last.sets.map(s => ({ ...s })) : Array.from({ length: Math.max(1, o.sets.filter(isWork).length - done.length) }, () => ({ kind: 'normal' as const })) }; if (done.length) { o.sets = done; l.items.splice(i + 1, 0, withPlan(n)); } else l.items[i] = withPlan(n); }); }
 export function moveItem(a: number, b: number) { editLive(l => { const [x] = l.items.splice(a, 1); l.items.splice(b, 0, x); if (l.cur === a) l.cur = b; else if (l.cur != null) { if (a < l.cur && b >= l.cur) l.cur--; else if (a > l.cur && b <= l.cur) l.cur++; } l.rest = null; }); }
@@ -56,7 +59,7 @@ export function addWarmup(i: number): number { let n = 0; editLive(l => { const 
 export const totals = (l: Live) => { let ok = 0, all = 0; for (const it of l.items) for (const s of it.sets) if (isWork(s)) { all++; if (s.ok) ok++; } return { ok, all, any: l.items.some(i => i.sets.some(s => s.ok)) }; };
 export function finish(end = Date.now()): Workout | null {
   const l = live.value; if (!l) return null; const t = totals(l), items = l.items.map(it => ({ ex: it.ex, ...(it.note ? { note: it.note } : {}), ...(it.ss != null ? { ss: it.ss } : {}), sets: it.sets.filter(s => s.ok).map(({ ok: _o, at: _a, plan: _p, ...s }) => s as SetData) })).filter(i => i.sets.length); if (!items.length) return null;
-  const w: Workout = { id: l.id, name: l.name, start: l.start, end: Math.max(end, l.start + 6e4), items, done: t.all ? t.ok / t.all : 1, ...(l.rid ? { rid: l.rid } : {}), ...(l.last ? { last: l.last } : {}), ...(l.note ? { note: l.note } : {}) }; remember(l); saveWorkout(w); setLive(null, true); return w;
+  const w: Workout = { id: l.id, name: l.name, start: l.start, end: Math.max(end, l.start + 6e4), items, done: t.all ? t.ok / t.all : 1, ...(l.rid ? { rid: l.rid } : {}), ...(l.last ? { last: l.last } : {}), ...(l.note ? { note: l.note } : {}), ...(l.rests?.length ? { rests: l.rests } : {}), ...(l.photo ? { photo: l.photo } : {}) }; remember(l); saveWorkout(w); setLive(null, true); return w;
 }
 export const discard = () => { const l = live.value; setLive(null, true); return () => { if (l && !live.value) setLive(l, true); }; };
 /** Cómo quedó armado el último entreno, con lo hecho y lo que faltó: sirve para saber si cambiaste la rutina a propósito. */

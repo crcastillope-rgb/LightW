@@ -63,7 +63,9 @@ export const shake = (el: Element | null | undefined) => once(play(el, { transfo
 
 // ---- vibración ----
 const V: Record<string, number | number[]> = { tap: 8, key: 5, ok: 18, pr: [20, 60, 40], bad: [30, 40, 30], drag: 12 };
-export function buzz(k: keyof typeof V = 'tap') { if (profile.value.haptics && 'vibrate' in navigator) try { navigator.vibrate(V[k]); } catch { /* sin vibración */ } }
+/** El navegador solo deja vibrar después del primer toque: antes de eso ni se intenta. */
+export function vibrate(p: number | number[]) { if (profile.value.haptics && 'vibrate' in navigator && (navigator as any).userActivation?.hasBeenActive !== false) try { navigator.vibrate(p); } catch { /* sin vibración */ } }
+export const buzz = (k: keyof typeof V = 'tap') => vibrate(V[k]);
 
 /** Las curvas quedan disponibles para el CSS. */
 export function setupMotion() { const r = document.documentElement.style; for (const [k, s] of Object.entries(S)) { r.setProperty('--' + k, s.easing); r.setProperty('--' + k + '-t', s.ms + 'ms'); } const f = () => document.documentElement.classList.toggle('calm', calm()); profile.subscribe(f); mq.addEventListener?.('change', f); }

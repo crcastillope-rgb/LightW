@@ -1,16 +1,19 @@
 /** Estado de la app. Todo cambio pasa por aquí: actualiza la pantalla al tiro y guarda en segundo plano. */
 import { batch, computed, signal } from '@preact/signals';
-import { fromCustom, LIBRARY, resolve, type Exercise } from '../core/exercises';
+import { fromCustom, LIBRARY, resolve, soft, type Exercise } from '../core/exercises';
 import { cleanLive, isEmpty, makeBackup, toData } from '../core/migrate';
 import { buildIndex, latestWeight } from '../core/stats';
-import { DEFAULT_PROFILE, type AppData, type BodyEntry, type CustomExercise, type ExercisePrefs, type Live, type Profile, type Routine, type Workout } from '../core/types';
+import { emptyData, type AppData, type GamePrefs, type BodyEntry, type CustomExercise, type ExercisePrefs, type Live, type Profile, type Routine, type Workout } from '../core/types';
 import { dayKey } from '../core/util';
+import { sweepPhotos } from './photos';
 import { openPersist, type Op, type Persist, type Snapshot, type Store } from './persist';
 
-export const routines = signal<Record<string, Routine>>({}), customs = signal<Record<string, CustomExercise>>({}), workouts = signal<Record<string, Workout>>({}), body = signal<BodyEntry[]>([]), profile = signal<Profile>({ ...DEFAULT_PROFILE, ex: {} }), live = signal<Live | null>(null);
+export const routines = signal<Record<string, Routine>>({}), customs = signal<Record<string, CustomExercise>>({}), workouts = signal<Record<string, Workout>>({}), body = signal<BodyEntry[]>([]), profile = signal<Profile>(emptyData().profile), live = signal<Live | null>(null);
 export const status = signal<'loading' | 'ready' | 'saving' | 'error'>('loading'), place = signal<Persist['kind']>('device'), snaps = signal<Snapshot[]>([]);
 
 export const ex = (id: string): Exercise => resolve(id, customs.value);
+/** Rutina o entreno que es solo movilidad: acompaña, no reemplaza a lo que toca ese día. */
+export const isSoft = (r: { items: { ex: string }[] }) => r.items.length > 0 && r.items.every(i => soft(ex(i.ex)));
 export const bodyWeight = computed(() => latestWeight(body.value) || 75);
 export const index = computed(() => buildIndex(workouts.value, ex, bodyWeight.value));
 export const exercises = computed<Exercise[]>(() => [...LIBRARY, ...Object.values(customs.value).map(fromCustom)]);
@@ -35,7 +38,7 @@ export async function start(open: () => Promise<Persist> = openPersist): Promise
   try { const m = cleanLive(JSON.parse(localStorage.getItem(LIVE) || 'null')); if (m && (!d.live || m.updated >= d.live.updated) && !d.workouts[m.id]) d.live = m; } catch { /* espejo ilegible */ } if (d.live && d.workouts[d.live.id]) d.live = null;
   fill(d); status.value = 'ready'; if (old && !isEmpty(d)) { markAll(); await flush(); }
   db.onChange?.(async () => { if (dirty.size || busy) return; const r = await db!.load(); if (!dirty.size && r) fill(toData(r)); });
-  addEventListener('visibilitychange', () => { if (document.hidden) { mirror(); flush(); } }); addEventListener('pagehide', () => { mirror(); flush(); }); void snapshot(); return { migrated: old && !isEmpty(d) };
+  addEventListener('visibilitychange', () => { if (document.hidden) { mirror(); flush(); } }); addEventListener('pagehide', () => { mirror(); flush(); }); void snapshot(); setTimeout(() => void sweepPhotos(new Set([...Object.values(workouts.value).map(w => w.photo), live.value?.photo].filter(Boolean) as string[])), 20000); return { migrated: old && !isEmpty(d) };
 }
 function markAll() { for (const id in routines.value) mark('routines', id); for (const id in customs.value) mark('customs', id); for (const id in workouts.value) mark('workouts', id); mark('kv', 'body'); mark('kv', 'profile'); mark('kv', 'live'); }
 
@@ -55,6 +58,7 @@ export function removeCustom(id: string) { const c = customs.value[id]; if (!c) 
 export function saveBody(e: BodyEntry) { const p = body.value.find(x => x.d === e.d); body.value = [...body.value.filter(x => x.d !== e.d), { ...p, ...e }].sort((a, b) => (a.d < b.d ? -1 : 1)); mark('kv', 'body'); }
 export function removeBody(d: string) { const old = body.value; body.value = old.filter(x => x.d !== d); mark('kv', 'body'); return () => { body.value = old; mark('kv', 'body'); }; }
 export function patchProfile(p: Partial<Profile>) { profile.value = { ...profile.value, ...p }; mark('kv', 'profile'); }
+export const patchGames = (p: Partial<GamePrefs>) => patchProfile({ games: { ...profile.value.games, ...p } });
 export function patchPrefs(id: string, p: Partial<ExercisePrefs>) { const e: any = { ...profile.value.ex[id], ...p }; for (const k in e) if (e[k] == null || e[k] === '' || e[k] === false) delete e[k]; const m = { ...profile.value.ex }; if (Object.keys(e).length) m[id] = e; else delete m[id]; patchProfile({ ex: m }); }
 /** El entreno en curso se guarda además al tiro en una copia espejo: si el teléfono se apaga, no se pierde ni una serie. */
 export function setLive(l: Live | null, now = false) { live.value = l ? { ...l, updated: Date.now() } : null; mirror(); mark('kv', 'live', now ? 20 : 600); }

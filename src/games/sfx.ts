@@ -1,0 +1,23 @@
+/** Sonidos hechos al momento, sin archivos. Van bajitos para no tapar la música del usuario. */
+import { computed } from '@preact/signals';
+import { patchGames, profile } from '../data/store';
+import { vibrate } from '../ui/motion';
+
+export const sound = computed(() => profile.value.games.sound);
+export function setSound(v: boolean) { patchGames({ sound: v }); if (v) wake(); }
+let ac: AudioContext | null = null, out: GainNode, nz: AudioBuffer;
+export function wake() { try { if (!ac) { ac = new (window.AudioContext || (window as any).webkitAudioContext)(); out = ac.createGain(); out.gain.value = 0.42; const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination); nz = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = nz.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } if (ac.state === 'suspended') void ac.resume(); } catch { ac = null; } }
+function env(v: number, t: number, d: number) { const g = ac!.createGain(), n = ac!.currentTime + d; g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(v, n + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, n + t); g.connect(out); return g; }
+function tone(f0: number, f1: number, t: number, v: number, type: OscillatorType = 'sine', d = 0) { if (!ac || !sound.value) return; const o = ac.createOscillator(), n = ac.currentTime + d; o.type = type; o.frequency.setValueAtTime(f0, n); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), n + t); o.connect(env(v, t, d)); o.start(n); o.stop(n + t + 0.03); }
+function hiss(t: number, v: number, f0: number, f1 = f0, type: BiquadFilterType = 'lowpass', d = 0, q = 0.8) { if (!ac || !sound.value) return; const s = ac.createBufferSource(), b = ac.createBiquadFilter(), n = ac.currentTime + d; s.buffer = nz; s.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, n); b.frequency.exponentialRampToValueAtTime(f1, n + t); s.connect(b); b.connect(env(v, t, d)); s.start(n, Math.random()); s.stop(n + t + 0.03); }
+const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], clang = (v: number, d = 0) => { tone(860, 840, 0.34, v * 0.5, 'triangle', d); tone(1307, 1290, 0.26, v * 0.34, 'triangle', d); tone(2210, 2190, 0.14, v * 0.2, 'sine', d); hiss(0.05, v * 0.5, 3200, 2400, 'bandpass', d); };
+export const sfx = {
+  coin: (n: number) => { const f = 660 * 2 ** (PENTA[Math.min(PENTA.length - 1, n % 12)] / 12); tone(f, f, 0.09, 0.22, 'triangle'); tone(f * 2, f * 2, 0.12, 0.1, 'sine', 0.035); },
+  move: () => hiss(0.1, 0.16, 900, 2600, 'bandpass'), jump: () => { tone(210, 470, 0.16, 0.24, 'triangle'); hiss(0.14, 0.12, 700, 1800, 'bandpass'); }, land: () => { tone(120, 55, 0.09, 0.4); hiss(0.05, 0.16, 500); }, slide: () => hiss(0.38, 0.26, 1500, 500, 'bandpass'), bump: () => tone(150, 90, 0.08, 0.3, 'triangle'),
+  crash: () => { hiss(0.3, 0.8, 1400, 180); tone(130, 38, 0.3, 0.9); clang(0.5, 0.01); }, smash: () => { hiss(0.18, 0.6, 2200, 300); tone(170, 60, 0.16, 0.6); clang(0.4); }, near: () => hiss(0.2, 0.24, 1200, 4200, 'bandpass', 0, 2), turbo: () => { tone(180, 900, 0.45, 0.22, 'sawtooth'); hiss(0.6, 0.3, 400, 4200, 'bandpass'); }, up: () => [0, 4, 7].forEach((s, i) => tone(523 * 2 ** (s / 12), 523 * 2 ** (s / 12), 0.16, 0.2, 'triangle', i * 0.05)), record: () => [0, 4, 7, 12, 16].forEach((s, i) => tone(523 * 2 ** (s / 12), 523 * 2 ** (s / 12), 0.3, 0.24, 'triangle', i * 0.075)),
+  punch: (q: 'perfect' | 'good' | 'weak', power: boolean) => { const k = q === 'perfect' ? 1 : q === 'good' ? 0.75 : 0.42; tone(power ? 128 : 165, power ? 34 : 50, power ? 0.24 : 0.13, 0.95 * k); hiss(power ? 0.13 : 0.06, 0.8 * k, power ? 1300 : 950, 240); if (q === 'perfect') hiss(0.025, 0.5, 3600, 3000, 'highpass'); if (power) clang(0.16, 0.02); }, miss: () => hiss(0.16, 0.12, 700, 300, 'bandpass'), hurt: () => { tone(190, 60, 0.26, 0.8, 'triangle'); hiss(0.2, 0.5, 700, 160); }, dodge: () => hiss(0.34, 0.36, 500, 3400, 'bandpass', 0, 1.6),
+  break: () => { hiss(0.75, 0.9, 5200, 160); tone(110, 28, 0.6, 1); for (let i = 0; i < 7; i++) clang(0.22, 0.05 + Math.random() * 0.5); }, fury: () => { tone(110, 660, 0.6, 0.3, 'sawtooth'); hiss(0.7, 0.34, 300, 5200, 'bandpass'); },
+  lamp: (ok: boolean, d: number) => (ok ? tone(988, 988, 0.12, 0.26, 'triangle', d) : tone(196, 165, 0.2, 0.3, 'square', d)), plates: () => { clang(0.6); clang(0.4, 0.07); tone(105, 50, 0.12, 0.6); }, push: (k: number) => { tone(170 + k * 34, 210 + k * 38, 0.07, 0.34, 'square'); }, drop: () => { tone(95, 30, 0.35, 1); hiss(0.3, 0.6, 900, 140); clang(0.5, 0.03); }, tick: () => tone(1400, 1400, 0.03, 0.12, 'square'),
+};
+/** Vibración a medida, si el usuario la tiene encendida. */
+export const vib = vibrate;

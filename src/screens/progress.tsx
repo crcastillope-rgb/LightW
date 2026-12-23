@@ -2,7 +2,7 @@
 import { signal } from '@preact/signals';
 import { useMemo, useState } from 'preact/hooks';
 import { insights } from '../core/coach';
-import { ZONES } from '../core/exercises';
+import { soft, ZONES } from '../core/exercises';
 import { gradeOf, gradeText } from '../core/grade';
 import { bestStreak, between, muscleSets, streak, weeks } from '../core/stats';
 import type { BodyEntry, Workout } from '../core/types';
@@ -23,7 +23,7 @@ export function ProgressScreen() { return <><header class="top"><h1>Progreso</h1
 
 function Summary_() {
   const ix = index.value, now = Date.now(), goal = profile.value.goal, wk = useMemo(() => weeks(ix, 12), [ix]), ins = useMemo(() => insights(ix, ex, goal), [ix, goal]), st = streak(ix), month = ix.list.filter(w => monthKey(w.start) === monthKey(now)).length; if (!ix.list.length) return <Empty title="Aquí verás cómo avanzas" text="Con tu primer entreno aparecen tus semanas, tus récords y las curvas de cada ejercicio." />;
-  const lab = (t: number) => { const d = new Date(t); return `Semana del ${d.getDate()} de ${MONTHS[d.getMonth()]}`; }, top = [...ix.byEx.entries()].filter(([k]) => ex(k).metric !== 'cardio' && !ex(k).gone).sort((a, b) => b[1].filter(x => x.t > addDays(now, -90)).length - a[1].filter(x => x.t > addDays(now, -90)).length || b[1].length - a[1].length).slice(0, 8).map(x => x[0]), id = top.includes(pick.value) ? pick.value : top[0], prs = ix.list.flatMap(w => (ix.prs.get(w.id) || []).map(p => ({ p, w }))).slice(0, 6);
+  const lab = (t: number) => { const d = new Date(t); return `Semana del ${d.getDate()} de ${MONTHS[d.getMonth()]}`; }, top = [...ix.byEx.entries()].filter(([k]) => ex(k).metric !== 'cardio' && !ex(k).gone && !soft(ex(k))).sort((a, b) => b[1].filter(x => x.t > addDays(now, -90)).length - a[1].filter(x => x.t > addDays(now, -90)).length || b[1].length - a[1].length).slice(0, 8).map(x => x[0]), id = top.includes(pick.value) ? pick.value : top[0], prs = ix.list.flatMap(w => (ix.prs.get(w.id) || []).map(p => ({ p, w }))).slice(0, 6);
   return <><div class="marks big"><div><b>{st || bestStreak(ix)}</b><span>{!st ? 'semanas, tu mejor racha' : st === 1 ? 'semana seguida' : 'semanas seguidas'}</span></div><div><b>{month}</b><span>{month === 1 ? 'entreno' : 'entrenos'} en {MONTHS[new Date(now).getMonth()]}</span></div><div><b>{ix.list.length}</b><span>en total</span></div></div>
     {ins.length > 0 && <Section title="Lo que dicen tus datos"><div class="ins">{ins.map(i => <button type="button" class={'in-' + i.kind} onClick={() => { if (i.ex) openExercise(i.ex); else if (i.zone) cover(4); }}><Icon n={i.kind === 'up' ? 'up' : i.kind === 'stall' ? 'minus' : i.kind === 'gap' ? 'eye' : 'check'} s={22} w={3} /><span><b>{i.title}</b><small>{i.text}</small></span></button>)}</div></Section>}
     <Section title="Días por semana"><Bars label="Días entrenados por semana" goal={goal} max={6} show={v => plural(v, 'día', 'días')} data={wk.map((w, i) => ({ label: i === 11 ? 'hoy' : i % 3 === 2 ? fmtDate(w.start, { day: 'numeric', month: 'short' }).replace('.', '') : '', v: w.days, hint: i === 11 ? 'esta semana' : lab(w.start) }))} /></Section>
