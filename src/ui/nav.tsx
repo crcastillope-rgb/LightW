@@ -5,7 +5,8 @@ import { createContext } from 'preact';
 import { useContext, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { buzz, calm, expand, fly, originOf, play, S, settle, shrink, slideIn, slideOut, type Origin } from './motion';
 
-export type Tab = 'hoy' | 'rutinas' | 'progreso' | 'ejercicios';
+export type Tab = 'hoy' | 'rutinas' | 'gente' | 'progreso' | 'ejercicios';
+/** La comunidad se suma al partir, solo si hay servidor. */
 export const TABS: Tab[] = ['hoy', 'rutinas', 'progreso', 'ejercicios'];
 export const tab = signal<Tab>('hoy'), tabDir = signal(0);
 type Kind = 'page' | 'sheet' | 'ghost';

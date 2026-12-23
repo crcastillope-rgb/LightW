@@ -13,7 +13,12 @@ import { Pic } from '../ui/pic';
 import { edit, SetTable, shake, stamp, type SetsApi } from '../ui/sets';
 import { Sortable } from '../ui/sortable';
 import { editNote, openExercise, openPrefs, pickExercises } from './exercises';
+import { openRest, SHORT } from '../games/rest';
+import { warmArena } from '../games/arena';
+import { snapWorkout } from './camera';
+import { RestWall, socialOn } from './community';
 import { openSummary } from './summary';
+import { goalOf, hold, HoldBar, startHold } from './hold';
 
 export const openLogger = (from?: Element | null) => openPage(() => <Logger />, { key: 'log', from, cls: 'log', label: 'Entreno en curso' });
 async function free(): Promise<boolean> { const l = live.value; if (!l) return true; const v = await ask('Ya tienes un entreno en curso', `«${nice(l.name)}», empezado a las ${fmtTime(l.start)}.`, [{ value: 'go', label: 'Seguir con ese', main: true }, { value: 'drop', label: 'Descartarlo y empezar otro', bad: true }]); if (v === 'go') openLogger(); if (v !== 'drop') return false; const undo = discard(); toast('Entreno descartado', 'Deshacer', undo); return true; }
@@ -26,7 +31,7 @@ const goTo = (i: number, smooth = true) => { editLive(l => (l.cur = i)); pager?.
 /** Marca una serie: completa lo que falte, celebra el récord, parte el descanso y muestra lo que sigue. */
 function toggle(i: number, j: number, row: HTMLElement | null) {
   const l = live.value!, it = l.items[i]; if (!it.sets[j].ok) { const f = missing(it, j); if (f) { buzz('bad'); shake(row); edit(api, i, j, f); return; } } wakeAudio(); const r = toggleSet(i, j), n = live.value!; closePad(); if (!r.ok) { buzz('tap'); return; }
-  const pr = livePR(n, i, j); buzz(pr ? 'pr' : 'ok'); requestAnimationFrame(() => stamp(row, !!pr)); if (pr) toast(pr.kind === 'kg' ? `Récord: ${fmtKg(pr.now)} kg en ${ex(it.ex).name}` : `Récord en ${ex(it.ex).name}`, undefined, undefined, true); if (r.rest) startRest(r.rest, i, j); else if (n.rest) skipRest();
+  const pr = livePR(n, i, j); buzz(pr ? 'pr' : 'ok'); requestAnimationFrame(() => stamp(row, !!pr)); if (pr) toast(pr.kind === 'kg' ? `Récord: ${fmtKg(pr.now)} kg en ${ex(it.ex).name}` : `Récord en ${ex(it.ex).name}`, undefined, undefined, true); if (r.rest) { startRest(r.rest, i, j); if (profile.value.games.on && profile.value.games.auto && r.rest >= SHORT) setTimeout(() => { if (live.value?.rest && !hasKey('rest') && hasKey('log')) toRest('juego'); }, 900); } else if (n.rest) skipRest();
   const nx = nextSet(n, i, j); if (nx && nx[0] !== i && it.ss != null && n.items[nx[0]].ss === it.ss) setTimeout(() => goTo(nx[0]), 420);
 }
 export const api: SetsApi = { ns: 'live', mode: 'live', item: i => live.value?.items[i], set: setField, kind: (i, j, k) => editLive(l => { l.items[i].sets[j].kind = k; }), remove: (i, j) => { const undo = removeSet(i, j); toast('Serie borrada', 'Deshacer', undo); }, toggle, pr: (i, j) => !!live.value && !!livePR(live.value, i, j) };
@@ -34,7 +39,7 @@ export const api: SetsApi = { ns: 'live', mode: 'live', item: i => live.value?.i
 function Elapsed() { useClock(); return <Roll v={clock(now.value - (live.value?.start || now.value))} />; }
 function Logger() {
   const l = live.value, layer = useLayer(), r = useRef<HTMLDivElement>(null), tm = useRef(0), n = l?.items.length || 0, cur = Math.min(l?.cur || 0, Math.max(0, n - 1));
-  useEffect(() => { keepAwake(true); return () => keepAwake(false); }, [profile.value.awake]);
+  useEffect(() => { keepAwake(true); return () => keepAwake(false); }, [profile.value.awake]); useEffect(() => { if (profile.value.games.on) setTimeout(warmArena, 1200); }, []);
   useLayoutEffect(() => { pager = r.current; if (pager) pager.scrollLeft = cur * pager.clientWidth; return () => { pager = null; }; }, [!!n]);
   // si cambió el orden o la cantidad de ejercicios, la página visible se acomoda al ejercicio actual
   const order = l?.items.map(i => i.ex).join(); useLayoutEffect(() => { if (pager) pager.scrollLeft = cur * pager.clientWidth; }, [order]);
@@ -53,7 +58,7 @@ function Strip({ add }: { add: () => void }) {
 }
 function Exercise({ i }: { i: number }) {
   const l = live.value!, it = l.items[i], e = ex(it.ex), p = prefs(it.ex), h = index.value.byEx.get(it.ex) || [], coach = useMemo(() => (profile.value.coach ? advise(e, h, it.sets.map(s => s.plan || s), it.range, p, l.start) : null), [it.ex, it.sets.length, h, p, profile.value.coach]), wu = it.sets.some(s => s.kind === 'warmup'), heavy = e.metric === 'weight' && it.sets.some((s, j) => !s.ok && (s.kg ?? ghost(it, j, 'kg') ?? 0) >= 30), mate = it.ss != null ? l.items.filter((x, k) => k !== i && x.ss === it.ss) : [];
-  return <><div class="xp-h"><button type="button" class="xp-p" data-card aria-label={`Ver cómo se hace ${e.name}`} onClick={q => openExercise(it.ex, q.currentTarget)}><Pic e={e} /></button><div class="xp-t"><h2>{e.name}</h2><p>{mate.length ? `Superserie con ${mate.map(x => ex(x.ex).name.toLowerCase()).join(' y ')}` : [e.gear, it.range && `${it.range} reps`].filter(Boolean).join(', ')}</p></div><IconButton icon="dots" label="Opciones del ejercicio" onClick={() => itemMenu(i)} /></div>
+  return <><div class="xp-h"><button type="button" class="xp-p" data-card aria-label={`Ver cómo se hace ${e.name}`} onClick={q => openExercise(it.ex, q.currentTarget)}><Pic e={e} /></button><div class="xp-t"><h2>{e.name}</h2><p>{mate.length ? `Superserie con ${mate.map(x => ex(x.ex).name.toLowerCase()).join(' y ')}` : [e.gear, it.range ? `${it.range} reps${e.side ? ' por lado' : ''}` : e.side && 'por lado'].filter(Boolean).join(', ')}</p></div><IconButton icon="dots" label="Opciones del ejercicio" onClick={() => itemMenu(i)} /></div>
     {(p.note || it.note) && <button type="button" class="fix" onClick={() => (p.note ? editNote(it.ex) : itemNote(i))}><Icon n="note" s={20} /><span>{[p.note, it.note].filter(Boolean).join('. ')}</span></button>}
     {coach && <div class={cx('coach', 'mv-' + coach.move)}><b>{coach.title}</b>{coach.why && <span>{coach.why}</span>}</div>}
     <SetTable a={api} i={i} /><div class="row xp-a"><Button icon="plus" onClick={() => { buzz('tap'); addSet(i); }}>Serie</Button>{!wu && heavy && <Button onClick={() => { const n = addWarmup(i); buzz('ok'); toast(n ? `Agregué ${plural(n, 'serie', 'series')} de calentamiento` : 'Ese peso no necesita calentamiento'); }}>Calentamiento</Button>}</div></>;
@@ -62,9 +67,16 @@ function Exercise({ i }: { i: number }) {
 function Dock({ i }: { i: number }) {
   const l = live.value!, it = l.items[i], j = pending(it), n = j >= 0 ? null : nextSet(l, i, it.sets.length), r = useRef<HTMLDivElement>(null), rest = l.rest; useLayoutEffect(() => { play(r.current, { transform: ['translateY(40px)', 'none'], opacity: [0.4, 1] }, S.snap)?.finished.then(a => a.cancel()).catch(() => {}); }, [!!rest]);
   const e = ex(it.ex), row = () => document.querySelector<HTMLElement>(`[data-row="live:${i}.${j}"]`), aim = (a: number, b: number) => { const q = l.items[a], s = q.sets[b], v: any = { kind: s.kind }; for (const f of ['kg', 'reps', 'secs', 'mins', 'km'] as const) v[f] = s[f] ?? ghost(q, b, f); return missing(q, b) ? '' : setText(ex(q.ex), v, fmtKg); };
-  return <div class={cx('dock', rest && 'resting')} ref={r}>{rest && <RestBar next={(() => { const q = nextSet(l, rest.i, rest.j); return q ? (q[0] !== rest.i ? `Luego ${ex(l.items[q[0]].ex).name.toLowerCase()}` : `Luego ${setTag(l.items[q[0]].sets, q[1], true)}${aim(q[0], q[1]) ? ': ' + aim(q[0], q[1]) : ''}`) : 'Fue la última serie'; })()} />}
-    {j >= 0 ? <button type="button" class="go" onClick={() => toggle(i, j, row())}><span><b>Marcar {setTag(it.sets, j, true)}</b><small>{aim(i, j) || (e.metric === 'time' ? 'Anota los segundos' : 'Anota peso y repeticiones')}</small></span><Icon n="check" s={30} w={3.4} /></button>
+  if (hold.value && l.items[hold.value.i]?.sets[hold.value.j]) return <div class="dock" ref={r}><HoldBar done={(a, b, s) => { setField(a, b, 'secs', s); toggle(a, b, document.querySelector<HTMLElement>(`[data-row="live:${a}.${b}"]`)); }} /></div>;
+  return <div class={cx('dock', rest && 'resting')} ref={r}>{rest && <RestBar next={(() => { const q = nextSet(l, rest.i, rest.j); return q ? (q[0] !== rest.i ? `Luego ${ex(l.items[q[0]].ex).name.toLowerCase()}` : `Luego ${setTag(l.items[q[0]].sets, q[1], true)}${aim(q[0], q[1]) ? ': ' + aim(q[0], q[1]) : ''}`) : 'Fue la última serie'; })()} />}{rest && rest.total >= SHORT * 1000 && <RestExtras />}
+    {j >= 0 && e.metric === 'time' ? <button type="button" class="go" onClick={() => startHold(i, j)}><span><b>Partir {setTag(it.sets, j, true)}</b><small>Aguanta {goalOf(i, j)} s{e.side && ' por lado'}</small></span><Icon n="timer" s={30} w={2.8} /></button>
+      : j >= 0 ? <button type="button" class="go" onClick={() => toggle(i, j, row())}><span><b>Marcar {setTag(it.sets, j, true)}</b><small>{aim(i, j) || (e.metric === 'time' ? 'Anota los segundos' : 'Anota peso y repeticiones')}</small></span><Icon n="check" s={30} w={3.4} /></button>
       : n ? <button type="button" class="go nx" onClick={() => { buzz('tap'); goTo(n[0]); }}><Pic e={ex(l.items[n[0]].ex)} /><span><b>{ex(l.items[n[0]].ex).name}</b><small>Siguiente ejercicio</small></span><Icon n="right" s={28} w={3} /></button> : <button type="button" class="go" onClick={() => end()}><span><b>Terminar entreno</b><small>Hiciste todas las series</small></span><Icon n="trophy" s={28} /></button>}</div>;
+}
+/** Mientras descansas: jugar, mirar la comunidad o sacar una foto, sin salir de la app. */
+const toRest = (mode: 'juego' | 'gente') => openRest({ mode, wall: () => <RestWall />, onDone: n => goTo(n.i, false) });
+function RestExtras() {
+  useClock(); const r = live.value?.rest, on = !!r && r.end - now.value > SHORT * 1000; return <div class={cx('rx', !on && 'off')} aria-hidden={!on}>{profile.value.games.on && <button type="button" disabled={!on} onClick={() => toRest('juego')}><Icon n="juego" s={22} />Jugar</button>}{socialOn() && <button type="button" disabled={!on} onClick={() => toRest('gente')}><Icon n="gente" s={22} />Comunidad</button>}<button type="button" disabled={!on} onClick={() => void snapWorkout()}><Icon n="camera" s={22} />Foto</button></div>;
 }
 function RestBar({ next }: { next: string }) {
   useClock(); const r = live.value?.rest; if (!r) return null; const left = r.end - now.value, k = Math.max(0, Math.min(1, left / Math.max(1, r.total)));

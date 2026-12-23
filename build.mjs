@@ -2,10 +2,12 @@
                        node build.mjs [carpeta] --artefacto → versión para Claude: sin service worker ni manifest, con la letra incluida */
 import { build } from 'esbuild'; import { createHash } from 'node:crypto'; import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'; import { join, relative } from 'node:path';
 const args = process.argv.slice(2), art = args.includes('--artefacto'), out = args.find(a => !a.startsWith('--')) || '.', { version } = JSON.parse(readFileSync('package.json', 'utf8')), app = join(out, 'app');
+const pub = 'servidor/publico.json', server = process.env.LW_SERVIDOR ? JSON.parse(process.env.LW_SERVIDOR) : existsSync(pub) ? JSON.parse(readFileSync(pub, 'utf8')) : { url: '', key: '' };
 if (existsSync(app)) rmSync(app, { recursive: true }); mkdirSync(join(app, 'fonts'), { recursive: true });
 const base = { bundle: true, minify: true, format: 'esm', target: ['es2022', 'chrome111', 'safari16.4'], legalComments: 'none', logLevel: 'warning', charset: 'utf8' };
-await build({ ...base, entryPoints: ['src/app.tsx'], outfile: join(app, 'app.js'), jsx: 'automatic', jsxImportSource: 'preact', define: { __VERSION__: JSON.stringify(version) } });
-await build({ ...base, entryPoints: ['src/engine/entry.ts'], outfile: join(app, 'engine.js') });
+await build({ ...base, entryPoints: ['src/app.tsx'], outfile: join(app, 'app.js'), jsx: 'automatic', jsxImportSource: 'preact', define: { __VERSION__: JSON.stringify(version), __SERVER__: JSON.stringify(server) } });
+// el maniquí de las fichas y los juegos comparten three.js, que queda en su propio archivo
+await build({ ...base, entryPoints: { engine: 'src/engine/entry.ts', arena: 'src/arena/entry.ts' }, outdir: app, splitting: true, chunkNames: 'three' });
 await build({ ...base, format: undefined, entryPoints: ['src/styles.css'], outfile: join(app, 'app.css'), external: ['*.woff2'] });
 for (const f of ['athlete.js', 'athlete-maps.webp', 'athlete-id.png', 'img']) cpSync(join('public', f), join(app, f), { recursive: true }); const font = readFileSync('public/archivo.woff2');
 let html = readFileSync('web/index.html', 'utf8');
@@ -14,4 +16,4 @@ else { writeFileSync(join(app, 'fonts/archivo.woff2'), font); cpSync('public/OFL
 writeFileSync(join(out, 'index.html'), html);
 const skip = /OFL\.txt$/, walk = d => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; }), files = walk(app).map(p => relative(out, p).replaceAll('\\', '/')).filter(p => !skip.test(p));
 if (!art) { const must = /^(index\.html|manifest\.webmanifest|app\/(app\.(js|css)|fonts\/.*))$/, list = Object.fromEntries(['index.html', 'manifest.webmanifest', 'favicon-32.png', 'icon-192.png', 'badge-96.png', ...files].map(p => [p, [createHash('sha256').update(readFileSync(join(out, p))).digest('hex').slice(0, 10), must.test(p) ? 1 : 0]])); writeFileSync(join(out, 'sw.js'), readFileSync('web/sw.js', 'utf8').replace('__VERSION__', version).replace('__FILES__', JSON.stringify(list))); }
-const kb = p => Math.round(statSync(join(out, p)).size / 1024); console.log(`LightW ${version}${art ? ' (artefacto)' : ''}: app ${kb('app/app.js')} KB, estilos ${kb('app/app.css')} KB, motor 3D ${kb('app/engine.js')} KB, total ${Math.round(files.reduce((a, p) => a + statSync(join(out, p)).size, 0) / 1024)} KB en ${files.length} archivos`);
+const kb = p => Math.round(statSync(join(out, p)).size / 1024); console.log(`LightW ${version}${art ? ' (artefacto)' : ''}: app ${kb('app/app.js')} KB, estilos ${kb('app/app.css')} KB, 3D ${kb('app/engine.js') + kb('app/arena.js') + kb('app/three.js')} KB, total ${Math.round(files.reduce((a, p) => a + statSync(join(out, p)).size, 0) / 1024)} KB en ${files.length} archivos`);

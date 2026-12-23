@@ -1,7 +1,7 @@
 /** Entrenador: qué peso y cuántas repeticiones intentar hoy, y qué está pasando con tu progreso.
     Regla base: doble progresión. Primero subes repeticiones dentro del rango; al llegar arriba, subes el peso. */
 import type { ExercisePrefs, SetData } from './types';
-import { increment, usesBar, zoneOf, type Exercise } from './exercises';
+import { increment, soft, usesBar, zoneOf, type Exercise } from './exercises';
 import { e1rm, isWork, muscleSets, sameSet, between, type Entry, type Index, type Resolve } from './stats';
 import { addDays, clamp, daysBetween, fmtKg, median, plural, round, startOfWeek } from './util';
 
@@ -21,6 +21,7 @@ const strip = (s: SetData): SetData => { const o: SetData = { kind: s.kind }; fo
 
 export function advise(e: Exercise, h: Entry[], plan: SetData[], range?: string, prefs?: ExercisePrefs, now = Date.now()): Advice {
   const last = h[0], base = plan.map((s, j) => { const p = last ? sameSet(last.sets, plan, j) : null, v = p || (s.kg != null || s.reps != null || s.secs != null || s.mins != null ? s : null); return v ? ({ ...strip(v), kind: s.kind, move: 'same' } as Target) : null; });
+  if (soft(e)) return { move: 'same', title: 'Lento y sin dolor', why: `Aquí no hay que superarse: basta con hacerlo bien.${e.side ? ' Haz un lado y después el otro.' : ''}`, sets: base };
   if (!last || !last.best) return { move: 'new', title: 'Primera vez con este ejercicio', why: { weight: 'Elige un peso con el que te queden 2 o 3 repeticiones de sobra. Desde la próxima vez te digo cuánto subir.', body: 'Haz las que puedas con buena técnica y para cuando te quede una de sobra. La próxima vez te propongo cuántas intentar.', time: 'Aguanta mientras mantengas la postura y anota los segundos. La próxima vez te propongo cuánto sumar.', cardio: 'Anota los minutos y, si la máquina lo muestra, la distancia.' }[e.metric], sets: base };
   if (e.metric === 'cardio') return { move: 'same', title: 'Repite lo de la última vez o suma un minuto', why: '', sets: base };
   if (e.metric === 'time') { const b = last.best.secs || 0, sets = base.map(s => (s && isWork(s) && s.secs ? { ...s, secs: s.secs + 5, move: 'rep' as Move } : s)); return { move: 'rep', title: `Intenta ${b + 5} segundos`, why: `La última vez aguantaste ${b} s.`, sets }; }

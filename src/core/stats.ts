@@ -1,7 +1,7 @@
 /** Todo lo que se calcula a partir de los entrenos: historial por ejercicio, récords, volumen y series por músculo. */
 import type { BodyEntry, Metric, SetData, Workout } from './types';
 import { GROUP } from '../engine/placement';
-import { zoneOf, type Exercise } from './exercises';
+import { soft, zoneOf, type Exercise } from './exercises';
 import { addDays, dayKey, startOfWeek, sum } from './util';
 
 export type Resolve = (id: string) => Exercise;
@@ -39,7 +39,7 @@ export function buildIndex(workouts: Record<string, Workout>, r: Resolve, bw = 7
     }
     for (const [ex, e] of seen) {
       const m = r(ex).metric, b = best.get(ex); let top: PR | null = null;
-      for (const s of e.sets) { const p = prOf(m, ex, s, b, bw); if (p && (!top || (p.kind === 'kg' && top.kind !== 'kg') || (p.kind === top.kind && p.now > top.now))) top = p; } if (top) found.push(top);
+      if (!soft(r(ex))) for (const s of e.sets) { const p = prOf(m, ex, s, b, bw); if (p && (!top || (p.kind === 'kg' && top.kind !== 'kg') || (p.kind === top.kind && p.now > top.now))) top = p; } if (top) found.push(top);
       const n: Best = b ? { ...b } : { score: 0, set: null, t: 0, kg: 0, reps: 0, secs: 0, volume: 0, count: 0 }; n.count++;
       for (const s of e.sets) { if (!isWork(s)) continue; const v = score(m, s, bw); if (v > n.score) { n.score = v; n.set = s; n.t = e.t; } if ((s.reps || 0) > 0) n.kg = Math.max(n.kg, s.kg || 0); n.reps = Math.max(n.reps, s.reps || 0); n.secs = Math.max(n.secs, s.secs || 0); } n.volume = Math.max(n.volume, e.volume); best.set(ex, n);
       const l = byEx.get(ex); if (l) l.unshift(e); else byEx.set(ex, [e]);
@@ -51,10 +51,10 @@ export function buildIndex(workouts: Record<string, Workout>, r: Resolve, bw = 7
 export const between = (list: Workout[], a: number, b: number) => list.filter(w => w.start >= a && w.start < b);
 
 /** Series por músculo: principales cuentan 1 y los que ayudan, media. Devuelve músculos finos y zonas. */
-export function muscleSets(ws: Pick<Workout, 'items'>[], r: Resolve) {
+export function muscleSets(ws: Pick<Workout, 'items'>[], r: Resolve, /** cuenta también la movilidad */ all = false) {
   const fine: Record<string, number> = {}, zone: Record<string, number> = {}, kids = (k: string) => { const l = Object.keys(GROUP).filter(f => GROUP[f] === k); return l.length && !GROUP[k] ? l : [k]; };
   for (const w of ws) for (const it of w.items) {
-    const n = it.sets.filter(isWork).length; if (!n) continue; const e = r(it.ex), f: Record<string, number> = {}, z: Record<string, number> = {};
+    const n = it.sets.filter(isWork).length; const e = r(it.ex); if (!n || (soft(e) && !all)) continue; const f: Record<string, number> = {}, z: Record<string, number> = {};
     for (const [l, v] of [[e.help, 0.5], [e.main, 1]] as const) for (const k of l) { for (const q of kids(k)) f[q] = v; z[zoneOf(k)] = Math.max(z[zoneOf(k)] || 0, v); }
     for (const k in f) fine[k] = (fine[k] || 0) + f[k] * n; for (const k in z) zone[k] = (zone[k] || 0) + z[k] * n;
   }
