@@ -8,18 +8,8 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 - En español simple. No es programador: di qué cambió, cómo verlo en el teléfono y qué quedó pendiente, en pocas líneas y sin jerga.
 - Los textos de la app van en español de Chile, cortos y claros.
 
-## Dónde está cada cosa
-| Ruta | Qué es |
-|---|---|
-| `src/core/` | Cálculos sin pantalla: tipos (`types.ts`), récords y volumen (`stats.ts`), entrenador (`coach.ts`), nota (`grade.ts`), importar (`importers.ts`), limpieza, respaldos y paso de la versión 1 (`migrate.ts`), planes (`programs.ts`) |
-| `src/data/` | `persist.ts` (IndexedDB en el teléfono, cuenta de Claude en el artefacto), `store.ts` (estado con señales, guardado, copias, deshacer), `session.ts` (entreno en curso) |
-| `src/ui/` | Piezas: `nav.tsx` (pestañas, páginas, hojas y botón atrás), `motion.ts` (resortes y transiciones), `kit.tsx`, `keypad.tsx`, `sets.tsx`, `charts.tsx`, `bodymap.tsx`, `pic.tsx` (fotos y visor 3D), `device.ts` (descanso, avisos, instalar, archivos) |
-| `src/screens/` | Hoy, Rutinas, Entrenar (`logger`), Progreso, Ejercicios, Resumen, Compartir, Ajustes |
-| `src/engine/` | Maniquí 3D: `library.js` (66 ejercicios: textos, músculos y coreografía), `pose.ts`, `placement.ts` (agarre, pies y cámara de cada uno), `figure.ts` (three.js) |
-| `src/styles.css` | Todo el diseño. Los colores y medidas están en `:root` |
-| `public/` | Maniquí, letra e imágenes. `web/`: página, service worker, manifest e íconos |
-| `tools/` | `render/` (fotos del maniquí), `body/` (cómo se hizo el cuerpo), `mkicons.py` |
-| Raíz: `index.html`, `sw.js`, `manifest.webmanifest`, íconos y `app/` | **Lo genera `npm run build`. No lo edites a mano** |
+## Archivos que no se editan a mano
+La raíz (`index.html`, `sw.js`, `manifest.webmanifest`, los íconos y `app/`) la arma `npm run build` con lo que hay en `src/`, `web/` y `public/`. La página, el service worker, el manifest y los íconos se cambian en `web/`.
 
 ## Cómo trabajar
 1. `npm install` la primera vez.
@@ -30,9 +20,9 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 6. Commit en español que diga qué cambió para el usuario, con los archivos generados incluidos. Los cambios grandes van en una rama con pull request.
 
 ## Reglas que no se rompen
-- **Datos del usuario.** Viven en IndexedDB `lightw` (`routines`, `customs`, `workouts`, `kv`, `snaps`); el entreno en curso se copia además en localStorage `lightw.live`. El dueño tiene más de cien entrenos: cualquier cambio de formato necesita una migración en `migrate.ts` con su prueba. Todo lo que se lee pasa por `toData`, que limpia y nunca lanza. Los datos de la versión 1 (localStorage `mis-rutinas.v1.*`, respaldos con `app:'mis-rutinas'`) se siguen leyendo y no se borran.
+- **Datos del usuario.** Viven en IndexedDB `lightw` (`routines`, `customs`, `workouts`, `kv`, `snaps`) y, en la versión para Claude, en la cuenta de Claude (`persist.ts`); el entreno en curso se copia además en localStorage `lightw.live`. El dueño tiene más de cien entrenos: cualquier cambio de formato necesita una migración en `migrate.ts` con su prueba. Todo lo que se lee pasa por `toData`, que limpia y nunca lanza. Los datos de la versión 1 (localStorage `mis-rutinas.v1.*`, respaldos con `app:'mis-rutinas'`) se siguen leyendo y no se borran.
 - **Todo borrado se puede deshacer.** Las funciones `remove…` devuelven cómo volver atrás: ofrece «Deshacer» en el aviso.
-- **Botón atrás.** Páginas y hojas se abren con `openPage` / `openSheet` y se cierran con `close`; nunca toques `history` por fuera de `nav.tsx`.
+- **Botón atrás.** Páginas y hojas se abren con `openPage` / `openSheet` y se cierran con `close`; nunca toques `history` por fuera de `nav.tsx` (salvo `app.tsx`, que limpia `?ir=` de la dirección al abrir).
 - **Actualizaciones.** El caché se llama `lightw-<versión>`. La app avisa y el dueño decide cuándo; no fuerces recargas.
 - **Privacidad.** El repo es público. Nunca subas exportaciones de Hevy, respaldos, capturas con datos reales ni nada personal. Para probar usa `tests/datos-ejemplo.csv`.
 - **Derechos de autor.** No copies imágenes, videos ni textos de Hevy, MuscleWiki, Muscle & Motion ni ExRx. El botón de video solo abre una búsqueda en YouTube. ExRx prohíbe herramientas automáticas: no lo visites. El maniquí es CC BY-SA: mantén el crédito (`CREDITOS.md` y Ajustes → Créditos).
