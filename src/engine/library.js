@@ -248,7 +248,7 @@ EX.push(
  s:['Apoya el pecho en un banco inclinado a unos 30–45°.','Deja colgar las mancuernas con los brazos estirados.','Tira llevando los codos hacia atrás y aprieta la espalda.','Baja lento hasta estirar los brazos.'],
  e:['Despegar el pecho del banco.','Tirar con impulso.']},
 {id:'tbar_cs',n:'Remo en T con apoyo de pecho',g:'espalda',q:'Máquina',m:['espalda'],m2:['biceps','trapecio'],
- al:['remo en t con apoyo de pecho','chest supported t bar row','t bar row','remo en t'],
+ al:['remo en t con apoyo de pecho','chest supported t bar row'],
  a:{c:['Tira llevando los codos hacia atrás','Baja lento estirando los brazos'],d:[1,1.4]},s:ROWS,e:['Despegar el pecho del apoyo.','Encoger los hombros.']},
 {id:'iso_low_row',n:'Remo bajo iso-lateral (máquina)',g:'espalda',q:'Máquina',m:['espalda'],m2:['biceps','trapecio'],
  al:['remo bajo iso-lateral','remo bajo iso lateral','iso-lateral low row','iso lateral low row'],
