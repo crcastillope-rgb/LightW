@@ -1,5 +1,6 @@
 /** Lo que se comparte en la comunidad. Cada publicación lleva sus propios datos: no depende de lo que haya en el teléfono de quien la mira. */
-import type { GameId, Metric } from '../core/types';
+import type { Card } from '../core/motiva';
+import type { Metric } from '../core/types';
 
 export type Rel = 'me' | 'none' | 'asked' | 'following';
 export interface Person { id: string; user: string; name: string; bio?: string; photo?: string | null; private: boolean; rel: Rel; /** te sigue o te pidió seguirte */ back?: 'sigue' | 'pide' | null; /** amigos en común */ mutual?: number; stats?: { posts: number; followers: number; following: number; month: number; days: number }; blocked?: boolean }
@@ -13,8 +14,8 @@ export type NewPost = { text: string; photo?: Blob | null } & ({ kind: 'entreno'
 export interface Comment { id: string; by: Person; at: number; text: string; mine: boolean }
 export type NoticeKind = 'pide' | 'sigue' | 'acepta' | 'animo' | 'comenta' | 'copia';
 export interface Notice { id: string; at: number; kind: NoticeKind; by: Person; post?: string; text?: string; seen: boolean }
-export interface WeekStats { week: string; days: number; plates: number; best: Partial<Record<GameId, number>> }
-export interface BoardRow { by: Person; days: number; plates: number; best: Partial<Record<GameId, number>> }
+/** La semana de una persona en el ranking. */
+export interface BoardRow { by: Person; card: Card }
 export interface Me extends Person { rel: 'me'; invite: string }
 export interface SignUp { user: string; name: string; pass: string; invite: string }
 
@@ -28,7 +29,7 @@ export interface Social {
   person(user: string): Promise<Person | null>; search(q: string): Promise<Person[]>; suggestions(): Promise<Person[]>; people(id: string, which: 'followers' | 'following'): Promise<Person[]>;
   follow(id: string): Promise<Rel>; unfollow(id: string): Promise<void>; answer(id: string, yes: boolean): Promise<void>; dropFollower(id: string): Promise<void>;
   notices(): Promise<Notice[]>; unread(): Promise<number>; block(id: string, on: boolean): Promise<void>; blocked(): Promise<Person[]>; report(what: { post?: string; person?: string; comment?: string }, why: string): Promise<void>;
-  board(week: string): Promise<BoardRow[]>; pushWeek(w: WeekStats): Promise<void>;
+  board(week: string): Promise<BoardRow[]>; pushWeek(w: Card): Promise<void>;
   /** Dirección para mostrar una foto guardada en el servidor. */
   photo(path: string): Promise<string | null>;
 }

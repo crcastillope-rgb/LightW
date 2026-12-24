@@ -17,6 +17,7 @@ import { openRest, SHORT } from '../games/rest';
 import { warmArena } from '../games/arena';
 import { snapWorkout } from './camera';
 import { RestWall, socialOn } from './community';
+import { DuoBanner } from './duo';
 import { openSummary } from './summary';
 import { goalOf, hold, HoldBar, startHold } from './hold';
 
@@ -48,7 +49,7 @@ function Logger() {
   const scroll = () => { clearTimeout(tm.current); tm.current = window.setTimeout(() => { if (!pager || !live.value) return; const i = Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth)); if (i !== live.value.cur && i < live.value.items.length) { closePad(); editLive(q => (q.cur = i)); } }, 70); };
   const add = async () => { const ids = await pickExercises({ title: 'Agregar ejercicios', multi: true }); if (ids?.length) { const at = live.value!.items.length; addExercises(ids); setTimeout(() => goTo(at), 60); } };
   return <div class="lg" data-nodrag={pad.value ? '' : undefined}><header class="lg-h"><IconButton icon="down" label="Minimizar el entreno" onClick={() => close(layer!)} /><button type="button" class="lg-n" onClick={async () => { const v = await prompt('Nombre del entreno', l.name); if (v?.trim()) editLive(q => { q.name = v.trim(); }); }}><b>{nice(l.name)}</b><small><Elapsed /></small></button><Button kind="paper" onClick={() => end()}>Terminar</Button></header>
-    {n ? <><Strip add={add} /><div class="pager" ref={r} onScroll={scroll} data-nodrag>{l.items.map((_, i) => <article class="xp" data-scroll key={i + l.items[i].ex} aria-hidden={i !== cur}>{Math.abs(i - cur) < 2 && <Exercise i={i} />}</article>)}</div></> : <div class="lg-0"><h2>Entreno libre</h2><p>Agrega lo que vayas haciendo. Si te gusta cómo quedó, al terminar lo puedes guardar como rutina.</p><Button kind="main" big icon="plus" onClick={add}>Agregar ejercicio</Button></div>}
+    <DuoBanner />{n ? <><Strip add={add} /><div class="pager" ref={r} onScroll={scroll} data-nodrag>{l.items.map((_, i) => <article class="xp" data-scroll key={i + l.items[i].ex} aria-hidden={i !== cur}>{Math.abs(i - cur) < 2 && <Exercise i={i} />}</article>)}</div></> : <div class="lg-0"><h2>Entreno libre</h2><p>Agrega lo que vayas haciendo. Si te gusta cómo quedó, al terminar lo puedes guardar como rutina.</p><Button kind="main" big icon="plus" onClick={add}>Agregar ejercicio</Button></div>}
     {pad.value ? <Keypad /> : n ? <Dock i={cur} /> : null}</div>;
 }
 /** Tira con todos los ejercicios: dónde vas y cuánto falta en cada uno. */

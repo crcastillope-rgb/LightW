@@ -4,13 +4,14 @@ import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { live, patchProfile, profile, routines, start, workouts } from './data/store';
 import { startPersona } from './data/persona';
 import { setupApp, setupRest } from './ui/device';
-import { Button, cx, Icon, SheetTop, Toasts } from './ui/kit';
+import { Button, cx, Icon, SheetTop, toast, Toasts } from './ui/kit';
 import { loadMe, me, ping, unread } from './social/state';
 import { play, S, setupMotion } from './ui/motion';
 import { close, goTab, Layers, layers, openSheet, setupNav, tab, tabDir, TABS, type Tab } from './ui/nav';
 import { warm3D } from './ui/pic';
-import { CommunityScreen, socialOn } from './screens/community';
+import { CommunityScreen, side, socialOn } from './screens/community';
 import { ExercisesScreen } from './screens/exercises';
+import { addFrom } from './screens/liga';
 import { MiniPlayer } from './screens/logger';
 import { invited, keepInvite, openJoin } from './screens/people';
 import { ProgressScreen } from './screens/progress';
@@ -19,7 +20,7 @@ import { TodayScreen } from './screens/today';
 
 /** Evita redibujar si no cambió nada de lo que recibe. */
 function memo(F: () => ComponentChildren) { return class extends Component { shouldComponentUpdate() { return false; } render() { return <F />; } }; }
-const NAMES: Record<Tab, string> = { hoy: 'Hoy', rutinas: 'Rutinas', gente: 'Comunidad', progreso: 'Progreso', ejercicios: 'Ejercicios' }, VIEW: Record<Tab, () => any> = { hoy: TodayScreen, rutinas: RoutinesScreen, gente: CommunityScreen, progreso: ProgressScreen, ejercicios: ExercisesScreen }, scroll: Partial<Record<Tab, number>> = {};
+const NAMES: Record<Tab, string> = { hoy: 'Hoy', rutinas: 'Rutinas', gente: socialOn() ? 'Comunidad' : 'Ranking', progreso: 'Progreso', ejercicios: 'Ejercicios' }, VIEW: Record<Tab, () => any> = { hoy: TodayScreen, rutinas: RoutinesScreen, gente: CommunityScreen, progreso: ProgressScreen, ejercicios: ExercisesScreen }, scroll: Partial<Record<Tab, number>> = {};
 function Screen({ t }: { t: Tab }) {
   const r = useRef<HTMLElement>(null), V = VIEW[t]; useLayoutEffect(() => { const e = r.current!; e.scrollTop = scroll[t] || 0; if (tabDir.peek()) play(e, { transform: [`translate3d(${tabDir.peek() * 46}px, 0, 0)`, 'none'], opacity: [0, 1] }, S.smooth)?.finished.then(a => a.cancel()).catch(() => {}); return () => { scroll[t] = e.scrollTop; }; }, []);
   return <main class={'screen s-' + t} ref={r} data-scroll><V /></main>;
@@ -36,10 +37,10 @@ const NEWS3 = (): [string, string, string][] => [['juego', 'Juega mientras desca
 const NEWS2: [string, string, string][] = [['up', 'Una meta para cada serie', 'Según lo que hiciste la última vez, te dice qué peso y cuántas repeticiones intentar.'], ['bolt', 'Anotar es más rápido', 'Un botón grande marca la serie que sigue. Si cambias el peso, el teclado te muestra los discos por lado.'], ['eye', 'Toca un músculo', 'En Ejercicios, el mapa filtra por músculo. En Rutinas y Progreso muestra cuántas series recibe cada uno.'], ['back', 'El botón atrás funciona', 'Cierra lo que tengas abierto, sin salir de la app. También puedes bajar una ficha con el dedo.'], ['cal', 'Copias automáticas', 'Guarda una copia por día en el teléfono, y casi todo lo que borras se puede deshacer.']];
 function showNews(all: boolean) { const l = openSheet(() => <><SheetTop title={`LightW ${EDITION}`} text="Todos tus entrenos y rutinas siguen aquí. Esto es lo nuevo:" /><ul class="news" data-scroll>{[...NEWS3(), ...(all ? NEWS2 : [])].map(([i, t, x]) => <li><Icon n={i} s={24} w={2.6} /><div><b>{t}</b><span>{x}</span></div></li>)}</ul><Button kind="main" big wide onClick={() => close(l)}>Entendido</Button></>, { label: 'Novedades', key: 'news' }); }
 async function boot() {
-  if (socialOn()) TABS.splice(2, 0, 'gente'); setupMotion(); setupNav(); const el = document.getElementById('app')!;
+  setupMotion(); setupNav(); const el = document.getElementById('app')!;
   const slow = setTimeout(() => { const b = el.querySelector('.boot'); if (b) b.insertAdjacentHTML('beforeend', '<p>Conectando con tu cuenta…</p>'); }, 3500);
   // sin confirmar qué hay guardado no se deja entrar: así nunca se pisa nada con datos vacíos
-  let old = false; try { old = (await start()).migrated; } catch (e) { console.error(e); clearTimeout(slow); el.innerHTML = '<div class="boot"><div><h2>No pude abrir tus datos</h2><p>Siguen guardados. Revisa tu conexión y vuelve a intentar.</p><button class="btn b-main big" type="button"><span>Reintentar</span></button></div></div>'; el.querySelector('button')!.onclick = () => location.reload(); return; } clearTimeout(slow); el.textContent = ''; startPersona(); render(<App />, el); setupRest(); setupApp(); if (profile.value.seen !== EDITION) { const used = old || Object.keys(workouts.value).length > 0 || Object.keys(routines.value).length > 0; patchProfile({ seen: EDITION }); if (used) setTimeout(() => showNews(old), 700); } const u = new URLSearchParams(location.search), q = u.get('ir'), inv = u.get('invita'); if (q || inv) try { history.replaceState(history.state, '', location.pathname); } catch { /* igual */ }
+  let old = false; try { old = (await start()).migrated; } catch (e) { console.error(e); clearTimeout(slow); el.innerHTML = '<div class="boot"><div><h2>No pude abrir tus datos</h2><p>Siguen guardados. Revisa tu conexión y vuelve a intentar.</p><button class="btn b-main big" type="button"><span>Reintentar</span></button></div></div>'; el.querySelector('button')!.onclick = () => location.reload(); return; } clearTimeout(slow); el.textContent = ''; startPersona(); render(<App />, el); setupRest(); setupApp(); if (profile.value.seen !== EDITION) { const used = old || Object.keys(workouts.value).length > 0 || Object.keys(routines.value).length > 0; patchProfile({ seen: EDITION }); if (used) setTimeout(() => showNews(old), 700); } const u = new URLSearchParams(location.search), q = u.get('ir'), inv = u.get('invita'), liga = u.get('liga'), rank = () => { side.value = 'ranking'; goTab('gente'); }; addEventListener('lw-ranking', rank); if (liga) { rank(); setTimeout(() => { if (!addFrom('liga=' + liga)) toast('Ese enlace del ranking llegó cortado. Pídelo de nuevo'); }, 600); } if (q || inv || liga) try { history.replaceState(history.state, '', location.pathname); } catch { /* igual */ }
   if (socialOn()) { if (inv) { keepInvite(inv); goTab('gente'); } void loadMe().then(() => { if (inv && !me.value && invited()) openJoin(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) void ping(); }); } if (q) { if (TABS.includes(q as Tab)) goTab(q as Tab); else if (q === 'entrenar') { const { openLogger } = await import('./screens/logger'), { chooseRoutine } = await import('./screens/today'); if (live.value) openLogger(); else void chooseRoutine(); } }
 }
 void boot();

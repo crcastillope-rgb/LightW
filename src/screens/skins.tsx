@@ -23,12 +23,12 @@ type TabId = 'gen' | Slot | 'ropa' | 'color' | 'mias'; const TABS_: [TabId, stri
 const FIX: [string, string, (keyof Skin)[]][] = [['head', 'Cabeza', ['head']], ['back', 'Espalda', ['back']], ['color', 'Colores', ['c']], ['ropa', 'Ropa', ['top', 'low', 'pat', 'shoe']], ['body', 'Cuerpo', ['body']]];
 const lastSkin = { theme: '' };
 /** Pieza recién ganada, para mostrarla puesta. */
-const fresh = signal<string | null>(null);
+const fresh = signal<string | null>(null); let lent: Skin | null = null;
 const wearing = (k: Skin, w: string | null): Skin => { const p = w ? pieceOf(w) : null; return p ? { ...k, [p.slot]: p.piece.id, ...(p.slot === 'pat' && k.top === 'nada' ? { top: 'polera', low: 'short' } : {}) } : k; }, tabOf = (w: string | null): TabId => (w ? (pieceOf(w)!.slot as TabId) : 'gen');
-export function openSkins(o: { show?: string } = {}) { fresh.value = o.show || null; if (!hasKey('skins')) openPage(() => <Skins />, { key: 'skins', cls: 'skp', label: 'Tu personaje', drag: false }); }
+export function openSkins(o: { /** pieza recién ganada */ show?: string; /** la de un amigo, para probársela */ skin?: Skin } = {}) { fresh.value = o.show || null; lent = o.skin || null; if (!hasKey('skins')) openPage(() => <Skins />, { key: 'skins', cls: 'skp', label: 'Tu personaje', drag: false }); }
 
 function Skins() {
-  const [k, setK] = useState<Skin>(() => wearing(skin.peek(), fresh.peek())), [tab, setTab] = useState<TabId>(() => tabOf(fresh.peek())), [old, setOld] = useState<Skin[]>([]), [fix, setFix] = useState<string[]>([]), [slot3, setSlot3] = useState<'0' | '1' | '2'>('0'), api = useRef<SceneRef | null>(null), box = useRef<HTMLDivElement>(null), P = persona.value, own = P.own, w = fresh.value;
+  const [k, setK] = useState<Skin>(() => wearing(lent || skin.peek(), fresh.peek())), [tab, setTab] = useState<TabId>(() => tabOf(fresh.peek())), [old, setOld] = useState<Skin[]>([]), [fix, setFix] = useState<string[]>([]), [slot3, setSlot3] = useState<'0' | '1' | '2'>('0'), api = useRef<SceneRef | null>(null), box = useRef<HTMLDivElement>(null), P = persona.value, own = P.own, w = fresh.value;
   useEffect(() => { if (!w) return; fresh.value = null; go(wearing(k, w)); setTab(tabOf(w)); let n = 0; const t = setInterval(() => { if (api.current || ++n > 40) { clearInterval(t); api.current?.party(); } }, 250); }, [w]);
   const go = (n: Skin) => { setOld(l => [...l.slice(-19), k]); setK(n); }, miss = (['body', 'pat', 'shoe', 'head', 'back', 'trail'] as Slot[]).filter(s => !has(own, s, k[s]) && !(s === 'pat' && k.top === 'nada' && k.low !== 'larga')), worn = sameSkin(k, P.skin) && k.name === P.skin.name;
   const roll = () => { buzz('ok'); const keep: Partial<Skin> = {}; for (const [id, , f] of FIX) if (fix.includes(id)) for (const x of f) (keep as any)[x] = k[x]; const n = generate(own, Math.random, keep, lastSkin.theme); lastSkin.theme = n.theme; go(n); play(box.current, { transform: ['scale(.94)', 'none'] }, S.bounce); };

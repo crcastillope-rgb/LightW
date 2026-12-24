@@ -53,7 +53,7 @@ export async function start(open: () => Promise<Persist> = openPersist): Promise
   try { const m = cleanLive(JSON.parse(localStorage.getItem(LIVE) || 'null')); if (m && (!d.live || m.updated >= d.live.updated) && !d.workouts[m.id]) d.live = m; } catch { /* espejo ilegible */ } if (d.live && d.workouts[d.live.id]) d.live = null;
   fill(d); status.value = 'ready'; if (old && !isEmpty(d)) { markAll(); await flush(); }
   db.onChange?.(async () => { if (dirty.size || busy) return; const r = await db!.load(); if (!dirty.size && r) fill(toData(r)); });
-  addEventListener('visibilitychange', () => { if (document.hidden) { mirror(); flush(); } }); addEventListener('pagehide', () => { mirror(); flush(); }); void snapshot(); setTimeout(() => void sweepPhotos(new Set([...Object.values(workouts.value).map(w => w.photo), live.value?.photo].filter(Boolean) as string[])), 20000); return { migrated: old && !isEmpty(d) };
+  addEventListener('visibilitychange', () => { if (document.hidden) { mirror(); flush(); } }); addEventListener('pagehide', () => { mirror(); flush(); }); void snapshot(); setTimeout(() => void sweepPhotos(new Set([...Object.values(workouts.value).flatMap(w => [w.photo, w.pre, w.post]), live.value?.photo, live.value?.pre].filter(Boolean) as string[])), 20000); return { migrated: old && !isEmpty(d) };
 }
 function markAll() { for (const id in routines.value) mark('routines', id); for (const id in customs.value) mark('customs', id); for (const id in workouts.value) mark('workouts', id); mark('kv', 'body'); mark('kv', 'profile'); mark('kv', 'live'); }
 

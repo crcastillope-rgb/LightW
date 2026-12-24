@@ -1,4 +1,5 @@
 /** Comunidad: muro, publicaciones, ranking y publicar. Lo que se toca responde al tiro; si el servidor lo rechaza, vuelve atrás. */
+import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ALIAS, BY_ID } from '../core/exercises';
 import { goalState } from '../core/goals';
@@ -9,11 +10,10 @@ import { customs, ex, index, nextOrder, profile, saveCustom, saveRoutine, unit, 
 import { readPhoto } from '../data/photos';
 import { setText } from '../data/session';
 import { onTime } from '../core/motiva';
-import { GAMES } from '../games/rest';
 import { sfx, wake } from '../games/sfx';
 import { cardOf, prText, type Subject } from '../share/cards';
 import { errText, loadMe, loadWall, me, patchPost, social, socialOn, unread, wall, wallEnd, wallErr } from '../social/state';
-import type { BoardRow, Comment, GoalData, NewPost, PItem, Post, PSet, WorkoutData } from '../social/types';
+import type { Comment, GoalData, NewPost, PItem, Post, PSet, WorkoutData } from '../social/types';
 import { ask, Button, cx, Icon, IconButton, menu, nice, PageTop, Section, Segments, Switch, toast, useEvent } from '../ui/kit';
 import { buzz, play, S } from '../ui/motion';
 import { close, openPage, tab, useLayer } from '../ui/nav';
@@ -21,6 +21,7 @@ import { Pic } from '../ui/pic';
 import { takePhoto } from './camera';
 import { openExercise } from './exercises';
 import { Avatar, FollowButton, openInvite, openMine, openNotices, openPeople, openPerson, report, usePath, Welcome, withAccount } from './people';
+import { Board } from './liga';
 import { editRoutine } from './routines';
 
 export { socialOn };
@@ -62,11 +63,15 @@ async function postMenu(p: Post) {
 }
 
 // ---- pestaña ----
+/** Qué se ve al entrar a la pestaña; un enlace del ranking lo cambia. */
+export const side = signal<'muro' | 'ranking'>('muro');
 export function CommunityScreen() {
-  useEffect(() => { void loadMe().then(m => { if (m) void loadWall(); }); }, []); const m = me.value, [v, setV] = useState<'muro' | 'ranking'>('muro');
-  if (m === undefined) return <><header class="top"><h1>Comunidad</h1></header><Loading /></>; if (!m) return <Welcome />;
+  const on = socialOn(), m = on ? me.value : null; useEffect(() => { if (on) void loadMe().then(x => { if (x) void loadWall(); }); }, []);
+  // sin servidor no hay muro ni cuentas: queda el ranking, que viaja por enlaces
+  if (!on) return <><header class="top"><h1>Ranking</h1></header><Board /></>; if (m === undefined) return <><header class="top"><h1>Comunidad</h1></header><Loading /></>; const v = side.value, S = <Segments value={v} onChange={x => { side.value = x; }} label="Comunidad" options={[['muro', 'Muro'], ['ranking', 'Ranking']]} />;
+  if (!m) return <><header class="top"><h1>Comunidad</h1></header>{S}{v === 'muro' ? <Welcome /> : <Board />}</>;
   return <><header class="top cy-t"><h1>Comunidad</h1><div class="row"><IconButton icon="search" label="Buscar gente" onClick={openPeople} /><span class="bell"><IconButton icon="bell" label={unread.value ? `Avisos, ${unread.value} sin ver` : 'Avisos'} onClick={openNotices} />{unread.value > 0 && <i>{unread.value > 9 ? '9+' : unread.value}</i>}</span><button type="button" class="ib" aria-label="Mi perfil" onClick={openMine}><Avatar p={m} s={38} /></button></div></header>
-    {social().demo && <p class="demo"><b>Vista de prueba.</b> Estas personas y sus entrenos son inventados, y lo que publiques no sale de aquí.</p>}<Segments value={v} onChange={setV} label="Comunidad" options={[['muro', 'Muro'], ['ranking', 'Ranking']]} />{v === 'muro' ? <Wall /> : <Board />}</>;
+    {social().demo && <p class="demo"><b>Vista de prueba.</b> Estas personas y sus entrenos son inventados, y lo que publiques no sale de aquí.</p>}{S}{v === 'muro' ? <Wall /> : <Board />}</>;
 }
 const Loading = () => <div class="skel" aria-label="Cargando"><i /><i /><i /></div>;
 function Wall() {
@@ -78,13 +83,6 @@ function Wall() {
 /** Gente nueva: primero con más amigos en común. */
 function Suggest() { const [l, set] = useState<any[] | null>(null); useEffect(() => { social().suggestions().then(set).catch(() => set([])); }, []); if (!l?.length) return null; return <section class="sug"><header><h2>Gente nueva</h2><Button kind="ghost" onClick={openPeople}>Ver más</Button></header><div class="sug-l">{l.slice(0, 8).map(p => <div class="sug-p" key={p.id}><button type="button" onClick={() => openPerson(p.user)}><Avatar p={p} s={64} /><b>{p.name}</b><small>{p.mutual ? plural(p.mutual, 'amigo en común', 'amigos en común') : 'Nuevo por aquí'}</small></button><FollowButton p={p} /></div>)}</div></section>; }
 
-/** Ranking de la semana. Premia ir y volver a tiempo, no levantar más que otros. */
-function Board() {
-  const [l, set] = useState<BoardRow[] | null>(null), [bad, setBad] = useState(''); useEffect(() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const p2 = (n: number) => String(n).padStart(2, '0'); social().board(`${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`).then(x => set(x.sort((a, b) => b.plates - a.plates || b.days - a.days))).catch(e => { setBad(errText(e)); set([]); }); }, []); if (!l) return <Loading />;
-  const G = (['corre', 'pega', 'ritmo'] as const).map(g => ({ g, r: l.filter(x => x.best[g]).sort((a, b) => (b.best[g] || 0) - (a.best[g] || 0)).slice(0, 3) })).filter(x => x.r.length); return <div class="brd">{bad && <p class="note">{bad}</p>}<p class="lead">Un par de discos por cada descanso en que vuelves a tiempo, dos si cumples el reto. Parte de cero cada lunes.</p><ol>{l.map((x, i) => <li key={x.by.id} class={cx(x.by.rel === 'me' && 'me')}><em>{i + 1}</em><button type="button" onClick={() => openPerson(x.by.user)}><Avatar p={x.by} /><span><b>{x.by.rel === 'me' ? 'Tú' : x.by.name}</b><small>{x.days ? (x.by.rel === 'me' ? 'Fuiste ' : 'Fue ') + plural(x.days, 'día', 'días') : 'Sin entrenos aún'}</small></span></button><MiniBar n={x.plates} /><strong>{x.plates}</strong></li>)}</ol>{l.length < 2 && <div class="tip"><p><b>Solo estás tú.</b> Invita a tus amigos para competir por la semana.</p><Button kind="paper" onClick={openInvite}>Invitar</Button></div>}
-    {G.length > 0 && <Section title="Récords de los juegos"><div class="gms">{G.map(({ g, r }) => <div><h3>{GAMES[g].name}</h3>{r.map((x, i) => <p class={cx(!i && 'gold')}><span>{x.by.rel === 'me' ? 'Tú' : x.by.name.split(' ')[0]}</span><b>{fmt0(x.best[g] || 0)}{g === 'ritmo' ? ' kg' : ''}</b></p>)}</div>)}</div></Section>}</div>;
-}
-const MiniBar = ({ n }: { n: number }) => <span class="mbar" aria-hidden="true">{Array.from({ length: Math.min(12, Math.ceil(n / 3)) }, (_, i) => <i key={i} />)}</span>;
 
 // ---- una publicación ----
 export function openPost(p: Post | string, focus = false) { openPage(() => <Detail p0={p} focus={focus} />, { label: 'Publicación', key: 'post:' + (typeof p === 'string' ? p : p.id) }); }

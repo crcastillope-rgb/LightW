@@ -1,4 +1,5 @@
 /** Cliente del servidor de verdad (Supabase), sin librerías: sesión, funciones lw_… y fotos. */
+import { cleanCard } from '../core/motiva';
 import { uid } from '../core/util';
 import { shrinkImage } from '../data/photos';
 import { MAIL, type ServerConfig } from './config';
@@ -31,6 +32,6 @@ export function openSupa(c: ServerConfig): Social {
     person: usuario => rpc<Person | null>('lw_persona', { usuario }), search: q => rpc<Person[]>('lw_buscar', { q }), suggestions: () => rpc<Person[]>('lw_sugerencias'), people: (id, cual) => rpc<Person[]>('lw_gente', { id, cual }),
     follow: id => rpc<Rel>('lw_seguir', { id }), unfollow: id => rpc<void>('lw_dejar', { id }), answer: (id, si) => rpc<void>('lw_responder', { id, si }), dropFollower: id => rpc<void>('lw_quitar_seguidor', { id }),
     notices: () => rpc<Notice[]>('lw_avisos'), unread: () => rpc<number>('lw_pendientes'), block: (id, si) => rpc<void>('lw_bloquear', { id, si }), blocked: () => rpc<Person[]>('lw_bloqueados'), report: (w, motivo) => rpc<void>('lw_reportar', { motivo, persona: w.person || null, publicacion: w.post || null, comentario: w.comment || null }),
-    board: semana => rpc<BoardRow[]>('lw_ranking', { semana }), pushWeek: w => rpc<void>('lw_semana', { semana: w.week, dias: w.days, discos: w.plates, corre: w.best.corre || null, pega: w.best.pega || null, ritmo: w.best.ritmo || null }), photo,
+    board: async semana => (await rpc<any[]>('lw_ranking', { semana })).map((x): BoardRow => ({ by: x.by, card: cleanCard({ ...x, week: semana })! })), pushWeek: w => rpc<void>('lw_semana', { semana: w.week, dias: w.days, discos: w.plates, corre: w.best.corre || null, pega: w.best.pega || null, ritmo: w.best.ritmo || null, mas: { pts: w.pts, goal: w.goal, on: w.on, rests: w.rests, marks: w.marks, retos: w.retos, done: w.done, streak: w.streak, skin: w.skin } }), photo,
   };
 }

@@ -17,6 +17,7 @@ import { close, openSheet, useLayer } from '../ui/nav';
 import { Pic } from '../ui/pic';
 import { MEASURES, openExercise, series, unitOf } from './exercises';
 import { Legend, openCoverage } from './routines';
+import { DuoStrip } from './duo';
 import { openDay, openSummary, prText } from './summary';
 
 type View = 'res' | 'his' | 'cue'; export const view = signal<View>('res'); const pick = signal<string>(''), span = signal<'w' | 'm'>('m');
@@ -41,7 +42,7 @@ function WorkoutRow({ w }: { w: Workout }) { const n = index.value.prs.get(w.id)
 const mon = signal(monthKey(Date.now()));
 function History() {
   const ix = index.value, m = mon.value, [y, mm] = m.split('-').map(Number), list = ix.list.filter(w => monthKey(w.start) === m), days = new Map<string, { n: number; pr: boolean }>(), first = ix.list[ix.list.length - 1]; for (const w of list) { const k = dayKey(w.start), o = days.get(k) || { n: 0, pr: false }; days.set(k, { n: o.n + 1, pr: o.pr || ix.prs.has(w.id) }); } const go = (d: number) => { buzz('tap'); mon.value = monthKey(new Date(y, mm - 1 + d, 15).getTime()); }, tot = list.reduce((a, w) => a + (w.end - w.start), 0), last = !first || m <= monthKey(first.start); if (!ix.list.length) return <Empty title="Tu historial está vacío" text="Cada entreno que termines queda aquí, con sus series, su nota y sus récords." />;
-  return <><div class="mon"><IconButton icon="back" label="Mes anterior" disabled={last} onClick={() => go(-1)} /><h2>{cap(MONTHS[mm - 1])}{y !== new Date().getFullYear() && ` ${y}`}</h2><IconButton icon="right" label="Mes siguiente" disabled={m >= monthKey(Date.now())} onClick={() => go(1)} /></div><Calendar month={m} days={days} onDay={k => { const w = ix.days.get(k); if (w) openDay(w); }} />{list.length ? <><p class="note">{plural(list.length, 'entreno', 'entrenos')}, {duration(tot)} en total</p><div class="wrs">{list.map(w => <WorkoutRow key={w.id} w={w} />)}</div></> : <><p class="note">Sin entrenos este mes.</p>{ix.list[0] && <Button wide onClick={() => (mon.value = monthKey(ix.list[0].start))}>Ir al último entreno</Button>}</>}</>;
+  return <><div class="mon"><IconButton icon="back" label="Mes anterior" disabled={last} onClick={() => go(-1)} /><h2>{cap(MONTHS[mm - 1])}{y !== new Date().getFullYear() && ` ${y}`}</h2><IconButton icon="right" label="Mes siguiente" disabled={m >= monthKey(Date.now())} onClick={() => go(1)} /></div><Calendar month={m} days={days} onDay={k => { const w = ix.days.get(k); if (w) openDay(w); }} /><DuoStrip />{list.length ? <><p class="note">{plural(list.length, 'entreno', 'entrenos')}, {duration(tot)} en total</p><div class="wrs">{list.map(w => <WorkoutRow key={w.id} w={w} />)}</div></> : <><p class="note">Sin entrenos este mes.</p>{ix.list[0] && <Button wide onClick={() => (mon.value = monthKey(ix.list[0].start))}>Ir al último entreno</Button>}</>}</>;
 }
 
 // ---- cuerpo ----

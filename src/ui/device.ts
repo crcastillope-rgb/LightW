@@ -50,6 +50,9 @@ export const standalone = () => matchMedia('(display-mode: standalone)').matches
 let lock: any = null, want = false; const grab = async () => { if (!want || lock || document.hidden || inClaude) return; try { lock = await (navigator as any).wakeLock?.request('screen'); lock?.addEventListener('release', () => (lock = null)); } catch { lock = null; } };
 export function keepAwake(on: boolean) { want = on && profile.value.awake; if (want) void grab(); else { lock?.release?.().catch(() => {}); lock = null; } } document.addEventListener('visibilitychange', () => void grab());
 
+/** Dirección pública de la app, para armar enlaces: dentro de Claude no sirve la de la página. */
+export const appUrl = () => (inClaude ? 'https://crcastillope-rgb.github.io/LightW/' : location.origin + location.pathname.replace(/index\.html$/, ''));
+
 // ---- texto ----
 /** Copia un texto; si el teléfono no deja, lo intenta a la antigua. */
 export async function copyText(t: string): Promise<boolean> { try { await navigator.clipboard.writeText(t); return true; } catch { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* bloqueado */ } a.remove(); return ok; } }

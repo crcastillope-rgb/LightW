@@ -56,7 +56,7 @@ export class Taller {
     }
   }
   draw(dt: number) {
-    const S = this.st; S.size(); const a = S.cam.aspect; if (this.mode === 'podio') { const d = Math.max(470, 560 / Math.min(1.5, Math.max(0.6, a)) * (this.guys.length > 1 ? 1 : 0.72)); S.base.set(d, 176 + d * 0.05, 0); S.look.set(0, this.guys.length > 1 ? 104 : 122, 0); } else { const [an, y, ly, near] = this.eye, d = (395 / Math.min(1, Math.max(0.62, a * 1.18))) * near, q = an + this.spin + 0; S.base.set(Math.cos(q) * d, y + 6 + d * 0.06, Math.sin(q) * d); S.look.set(0, ly + 7, 0); } S.key.target.position.set(0, 70, 0); S.render(this.t, dt);
+    const S = this.st; S.size(); const a = S.cam.aspect; if (this.mode === 'podio') { const d = Math.max(470, 560 / Math.min(1.5, Math.max(0.6, a)) * (this.guys.length > 1 ? 1 : 0.86)); S.base.set(d, 158 + d * 0.05, 0); S.look.set(0, this.guys.length > 1 ? 84 : 92, 0); } else { const [an, y, ly, near] = this.eye, d = (395 / Math.min(1, Math.max(0.62, a * 1.18))) * near, q = an + this.spin + 0; S.base.set(Math.cos(q) * d, y + 6 + d * 0.06, Math.sin(q) * d); S.look.set(0, ly + 7, 0); } S.key.target.position.set(0, 70, 0); S.render(this.t, dt);
   }
   dispose() { this.st.dispose(); }
 }

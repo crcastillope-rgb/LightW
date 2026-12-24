@@ -1,9 +1,7 @@
 /** Estado de la comunidad: sesión, muro y avisos. Los cambios se ven al tiro y se deshacen si el servidor los rechaza. */
 import { signal } from '@preact/signals';
-import { weeks } from '../core/stats';
-import { dayKey, startOfWeek, addDays } from '../core/util';
-import { index, live, profile, workouts } from '../data/store';
-import { platesOf } from '../core/motiva';
+import { myCard } from '../data/persona';
+import { workouts } from '../data/store';
 import { inClaude } from '../ui/device';
 import { SERVER } from './config';
 import { openDemo } from './demo';
@@ -23,8 +21,6 @@ export const patchPost = (id: string, f: (p: Post) => Post) => { if (wall.value)
 export const patchPerson = (id: string, rel: Rel) => { if (wall.value) wall.value = wall.value.map(p => (p.by.id === id ? { ...p, by: { ...p.by, rel } } : p)); };
 export function enter(m: Me) { me.value = m; wall.value = null; void loadWall(); void ping(); void pushWeek(); }
 export function leave() { me.value = null; wall.value = null; unread.value = 0; }
-/** Lo tuyo para el ranking: días que fuiste, discos por volver a tiempo y récords de los juegos. */
-export const myWeek = () => { const a = startOfWeek(Date.now()), l = index.value.list.filter(w => w.start >= a && w.start < addDays(a, 7)); return { week: dayKey(a), days: weeks(index.value, 1)[0].days, plates: l.reduce((n, w) => n + platesOf(w.rests), 0) + platesOf(live.value?.rests), best: profile.value.games.best }; };
-export async function pushWeek() { if (!me.value) return; try { await social().pushWeek(myWeek()); } catch { /* se manda la próxima vez */ } }
+export async function pushWeek() { if (!me.value) return; try { await social().pushWeek(myCard()); } catch { /* se manda la próxima vez */ } }
 let t = 0; workouts.subscribe(() => { clearTimeout(t); t = window.setTimeout(() => void pushWeek(), 4000); }); if (typeof addEventListener === 'function') addEventListener('lw-aviso', () => void ping());
 export type { Person };
