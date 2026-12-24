@@ -209,7 +209,7 @@ const EX=[
  s:['Tobillera en la polea baja y sujétate de la máquina.','Lleva la pierna hacia atrás apretando el glúteo.','Vuelve lento sin tocar el suelo.'],
  e:['Arquear la espalda baja.','Balancear la pierna.']},
 {id:'crunch',n:'Abdominales (crunch)',g:'core',q:'Peso corporal',ty:'bw',m:['abdomen'],m2:[],
- al:['abdominales','crunch','crunches','crunch (machine)','abdominales','crunch abdominal','abdominal'],
+ al:['abdominales','crunch','crunches','abdominales','crunch abdominal','abdominal'],
  a:{c:['Sube los hombros apretando el abdomen','Baja lento sin soltar la tensión'],d:[1,1.3]},
  s:['Acuéstate con las rodillas dobladas y los pies en el suelo.','Sube los hombros del suelo apretando el abdomen.','Baja lento sin soltar la tensión.'],
  e:['Tirar del cuello con las manos.','Subir con impulso.']},
