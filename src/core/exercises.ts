@@ -25,7 +25,12 @@ export const BY_ID = new Map(LIBRARY.map(e => [e.id, e]));
 export const ALIAS = new Map<string, string>();
 for (const e of LIBRARY) for (const a of [e.name, ...e.alias]) { const k = norm(a); if (k && !ALIAS.has(k)) ALIAS.set(k, e.id); }
 
-export function fromCustom(c: CustomExercise): Exercise { const b = c.like ? BY_ID.get(c.like) : undefined; return { id: c.id, name: c.name || 'Ejercicio', group: c.group || 'otro', gear: c.gear || '', metric: c.metric, main: c.muscles.length ? c.muscles : b?.main || [], help: c.muscles.length ? [] : b?.help || [], hold: [], anim: b?.anim ?? null, pic: b?.id ?? null, steps: [], errors: [], alias: [], custom: true, note: c.note }; }
+/** El de la biblioteca que se llama así, con o sin lo que va entre paréntesis. */
+export const byName = (raw: string): string | undefined => ALIAS.get(norm(raw)) || ALIAS.get(norm(raw.replace(/\(.*?\)/g, '')));
+const timed = (m: Metric) => m === 'time' || m === 'cardio';
+/** Un ejercicio propio que en realidad ya viene en la biblioteca: se llama igual y se anota parecido. */
+export function twinOf(c: CustomExercise): Exercise | undefined { const e = c.apart ? undefined : BY_ID.get(byName(c.name) || ''); return e && timed(e.metric) === timed(c.metric) ? e : undefined; }
+export function fromCustom(c: CustomExercise): Exercise { const t = twinOf(c), b = c.like ? BY_ID.get(c.like) : t; return { id: c.id, name: c.name || 'Ejercicio', group: c.group && c.group !== 'otro' ? c.group : t?.group || 'otro', gear: c.gear || '', metric: c.metric, main: c.muscles.length ? c.muscles : b?.main || [], help: c.muscles.length ? [] : b?.help || [], hold: [], anim: b?.anim ?? null, pic: b?.id ?? null, steps: [], errors: [], alias: [], custom: true, note: c.note }; }
 export function resolve(id: string, customs: Record<string, CustomExercise>): Exercise {
   const e = BY_ID.get(id); if (e) return e; const c = customs[id]; if (c) return fromCustom(c);
   return { id, name: 'Ejercicio borrado', group: 'otro', gear: '', metric: 'weight', main: [], help: [], hold: [], anim: null, pic: null, steps: [], errors: [], alias: [], gone: true };

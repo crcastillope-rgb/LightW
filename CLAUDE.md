@@ -71,6 +71,7 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 - Un nombre o alias vale para un solo ejercicio: si le das casa propia a uno que estaba como alias de otro, sácalo del otro. Hay una prueba que avisa los repetidos.
 - **Cuello** es zona y grupo nuevos. Se pintó en la textura del maniquí con `tools/body/neck.py`. No se suma a las listas de «te falta trabajar»: es optativo y hay gente que no debe hacerlo. Los pesos suben de a 1,25 kg.
 - `screens/cuello.tsx` y `core/cuello.ts`: cuándo no entrenarlo, cómo partir y qué se sabe.
+- **Juntar ejercicios** (`core/join.ts`, `screens/juntar.tsx`). Si alguien creó o importó un ejercicio que ahora viene en la biblioteca (`twinOf`: se llama igual y se anota parecido), se ve con su movimiento y se ofrece juntarlo. Nunca se junta solo: la persona elige, se guarda una copia antes y se puede deshacer.
 - Piezas nuevas en `gear.ts`: `kb` (pesa rusa). Reutilizables: `smith`, `pressArm`, `cup`, `rack` y `reclined` (pecho), `prop` y `hang` (espalda), `chair` y `sit` (hombros), `sled` (piernas), `knees` y `temples` (core), `walking` (cardio).
 
 ## Comida (versión 3.1)

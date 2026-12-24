@@ -7,7 +7,7 @@ import { e1rm, isWork } from '../core/stats';
 import type { CustomExercise, Metric, SetData } from '../core/types';
 import { barIn, fromUnit, LB } from '../core/units';
 import { ago, cap, fmtDate, fmtKg, fmt1, joinY, norm, plural, uid } from '../core/util';
-import { customs, ex, exercises, index, kgNum, kgText, live, patchPrefs, prefs, profile, removeCustom, routineList, saveCustom, saveRoutine, unit } from '../data/store';
+import { customs, ex, exercises, index, joined, kgNum, kgText, live, patchPrefs, prefs, profile, removeCustom, routineList, saveCustom, saveRoutine, unit } from '../data/store';
 import { addExercises, changeUnit, freshSets, setText } from '../data/session';
 import { BodyMap } from '../ui/bodymap';
 import { LineChart, type Pt } from '../ui/charts';
@@ -17,6 +17,7 @@ import { close, closeAll, goTab, openPage, openSheet, useLayer } from '../ui/nav
 import { Figure, Pic, type FigureControl, type FigureState } from '../ui/pic';
 import { CuelloCard } from './cuello';
 import { EspaldaCard } from './espalda';
+import { JuntarCard } from './juntar';
 
 export const ROLE = { main: '#ff5364', help: '#ff9aa6', hold: '#a98bff' };
 const zones = (e: Exercise) => [...new Set(e.main.map(zoneOf))];
@@ -34,7 +35,7 @@ function Finder({ pick, sel, onPick, first }: { pick?: boolean; sel?: string[]; 
   return <><div class="find"><Icon n="search" s={22} /><input type="search" value={q} placeholder="Buscar por nombre, músculo o equipo" aria-label="Buscar ejercicio" enterkeyhint="search" onInput={e => setQ(e.currentTarget.value)} />{q && <IconButton icon="x" label="Borrar búsqueda" s={20} onClick={() => setQ('')} />}</div>
     {!t && <div class="pickmap"><BodyMap sig={z} paint={(_, k) => (k === z ? '#ff5364' : null)} onPick={k => { buzz('tap'); setZ(k === z ? '' : k); }} label="Toca un músculo para filtrar" /><p>{z ? <><b>{ZONES[z] || muscleName(z)}</b><button type="button" onClick={() => setZ('')}>Quitar filtro</button></> : 'Toca un músculo para ver sus ejercicios'}</p></div>}
     <div class="chips" data-nodrag><Chip on={!g} onClick={() => setG('')}>Todos</Chip><Chip on={g === '*'} icon="star" onClick={() => setG(g === '*' ? '' : '*')}>Favoritos</Chip>{groups.map(k => <Chip on={g === k} onClick={() => setG(g === k ? '' : k)}>{GROUPS[k]}</Chip>)}</div>
-    {g === 'movilidad' && !t && !pick && <EspaldaCard />}{(g === 'cuello' || z === 'cuello') && !t && !pick && <CuelloCard />}
+    {!pick && !t && !g && !z && <JuntarCard />}{g === 'movilidad' && !t && !pick && <EspaldaCard />}{(g === 'cuello' || z === 'cuello') && !t && !pick && <CuelloCard />}
     {first && !t && !z && !g && first.list.length > 0 && <Section title={first.title}><List list={first.list} {...{ pick, sel, onPick }} /></Section>}
     {mine.length > 0 && <Section title="Los que más haces"><List list={mine} {...{ pick, sel, onPick }} /></Section>}{rest.length > 0 && <Section title={mine.length ? 'Todos los demás' : t || g || z ? plural(rest.length, 'ejercicio', 'ejercicios') : undefined}><List list={rest} {...{ pick, sel, onPick }} /></Section>}
     {!list.length && <Empty title={g === '*' && !t ? 'Sin favoritos todavía' : 'No encontré ese ejercicio'} text={g === '*' && !t ? 'Abre un ejercicio y toca la estrella para guardarlo aquí.' : 'Prueba con otra palabra, o créalo tú con su nombre.'}>{!(g === '*' && !t) && <Button icon="plus" kind="paper" onClick={() => editCustom(undefined, t)}>Crear «{t || 'ejercicio'}»</Button>}</Empty>}</>;
@@ -59,14 +60,14 @@ function Player({ e }: { e: Exercise }) {
 }
 const Roles = ({ e }: { e: Exercise }) => <dl class="roles">{([['main', 'Trabaja', e.main], ['help', 'Ayuda', e.help], ['hold', 'Estabiliza', e.hold]] as const).filter(x => x[2].length).map(([k, n, l]) => <div><dt><i style={{ background: ROLE[k] }} />{n}</dt><dd>{cap(joinY(l.map(m => muscleName(m).toLowerCase())))}</dd></div>)}</dl>;
 
-function Detail({ id }: { id: string }) {
-  const e = ex(id), p = prefs(id), h = index.value.byEx.get(id) || [], [tab, setTab] = useState<'como' | 'tuyo'>('como'), layer = useLayer(); const alt = useMemo(() => similar(e, exercises.value, 6), [id]);
+function Detail({ id: of }: { id: string }) {
+  const id = joined.value[of] || of, e = ex(id), p = prefs(id), h = index.value.byEx.get(id) || [], [tab, setTab] = useState<'como' | 'tuyo'>('como'), layer = useLayer(); const alt = useMemo(() => similar(e, exercises.value, 6), [id]);
   if (e.gone) return <><PageTop title={<h2>Ejercicio borrado</h2>} /><Empty title="Este ejercicio ya no existe" text="Sus registros siguen en tu historial." /></>;
   const more = async () => { const v = await menu(e.name, [{ value: 'add', label: 'Agregar a una rutina', icon: 'plus' }, live.value && { value: 'live', label: 'Agregar al entreno de ahora', icon: 'bolt' }, { value: 'note', label: p.note ? 'Editar nota fija' : 'Escribir una nota fija', text: 'Aparece cada vez que haces este ejercicio', icon: 'note' }, { value: 'set', label: 'Unidad, barra, salto y descanso', icon: 'gear' }, e.custom && { value: 'edit', label: 'Editar ejercicio', icon: 'edit' }, e.custom && { value: 'del', label: 'Borrar ejercicio', icon: 'trash', bad: true }]);
     if (v === 'add') addToRoutine(id); else if (v === 'live') { addExercises([id]); toast(`${e.name} quedó al final de tu entreno`); } else if (v === 'note') editNote(id); else if (v === 'set') openPrefs(id); else if (v === 'edit') editCustom(customs.value[id]); else if (v === 'del') { if ((await ask('¿Borrar este ejercicio?', h.length ? 'Tus registros anteriores se mantienen, pero sin nombre.' : undefined, [{ value: 'y', label: 'Borrar', bad: true }, { value: 'n', label: 'Cancelar' }])) === 'y') { const undo = removeCustom(id); close(layer!); toast('Ejercicio borrado', 'Deshacer', undo); } } };
   return <><PageTop clear right={<><IconButton icon="star" class={cx(p.fav && 'fav')} aria-pressed={!!p.fav} label={p.fav ? 'Quitar de favoritos' : 'Agregar a favoritos'} onClick={() => { buzz('ok'); patchPrefs(id, { fav: !p.fav }); }} /><IconButton icon="dots" label="Más opciones" onClick={more} /></>} />
     <Player e={e} /><div class="body"><div class="xd-h"><h1>{e.name}</h1><p>{[e.gear, GROUPS[e.group], e.side && 'por lado'].filter(Boolean).join(', ')}</p></div>
-      {p.note && <button type="button" class="fix" onClick={() => editNote(id)}><Icon n="note" s={20} /><span>{p.note}</span></button>}<Roles e={e} />{soft(e) && <EspaldaCard />}{e.group === 'cuello' && <CuelloCard />}
+      {p.note && <button type="button" class="fix" onClick={() => editNote(id)}><Icon n="note" s={20} /><span>{p.note}</span></button>}<Roles e={e} />{soft(e) && <EspaldaCard />}{e.group === 'cuello' && <CuelloCard />}{e.custom && <JuntarCard only={id} />}
       <Segments label="Ficha" value={tab} onChange={setTab} options={[['como', 'Cómo se hace'], ['tuyo', 'Tu progreso']]} />
       {tab === 'como' ? <>{e.steps.length > 0 && <ol class="steps">{e.steps.map(s => <li>{s}</li>)}</ol>}{e.custom && !e.steps.length && <p class="note">{e.note && e.note !== 'Importado' ? e.note : 'Este ejercicio lo creaste tú. Puedes agregarle músculos y una imagen parecida desde el menú.'}</p>}{e.errors.length > 0 && <Section title="Errores comunes"><ul class="errs">{e.errors.map(s => <li><Icon n="x" s={17} w={3} />{s}</li>)}</ul></Section>}
         <a class="btn b-soft wide big" href={videoUrl(e)} target="_blank" rel="noopener noreferrer"><Icon n="video" s={24} /><span>Ver videos en YouTube</span></a>

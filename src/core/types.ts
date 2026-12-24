@@ -21,7 +21,7 @@ export interface LiveSet extends SetData { ok?: boolean; at?: number; /** lo pla
 export interface LiveItem { ex: string; rest?: number; range?: string; note?: string; ss?: number; sets: LiveSet[] }
 export interface Live { id: string; name: string; rid?: string; start: number; updated: number; note?: string; items: LiveItem[]; last?: number; /** descanso en curso */ rest?: { end: number; total: number; i: number; j: number } | null; cur?: number; rests?: RestLog[]; photo?: string; pre?: string; /** hoy no quiso la foto de llegada */ noPre?: boolean }
 
-export interface CustomExercise { id: string; name: string; group: string; metric: Metric; gear?: string; muscles: string[]; like?: string; note?: string }
+export interface CustomExercise { id: string; name: string; group: string; metric: Metric; gear?: string; muscles: string[]; like?: string; note?: string; /** la persona no quiso juntarlo con el de la biblioteca que se llama igual */ apart?: boolean }
 export interface BodyEntry { d: string; kg?: number; fat?: number; muscle?: number; waist?: number; chest?: number; arm?: number; thigh?: number; hip?: number }
 /** Ajustes propios de cada ejercicio que se mantienen entre entrenos. `unit`: solo si se escribe en otra unidad que la general. */
 export interface ExercisePrefs { note?: string; bar?: number; step?: number; fav?: boolean; rest?: number; unit?: Unit }

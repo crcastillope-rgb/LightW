@@ -1,7 +1,8 @@
 /** Estado de la app. Todo cambio pasa por aquí: actualiza la pantalla al tiro y guarda en segundo plano. */
 import { batch, computed, signal } from '@preact/signals';
 import { barOf, platesFor } from '../core/coach';
-import { fromCustom, LIBRARY, resolve, soft, usesBar, type Exercise } from '../core/exercises';
+import { fromCustom, LIBRARY, resolve, soft, twinOf, usesBar, type Exercise } from '../core/exercises';
+import { joinInto } from '../core/join';
 import { cleanLive, isEmpty, makeBackup, toData } from '../core/migrate';
 import { buildIndex, latestWeight } from '../core/stats';
 import { emptyData, type AppData, type GamePrefs, type BodyEntry, type CustomExercise, type ExercisePrefs, type Live, type Profile, type Routine, type Workout } from '../core/types';
@@ -70,6 +71,18 @@ export function saveWorkout(w: Workout) { workouts.value = { ...workouts.value, 
 export function removeWorkout(id: string) { const w = workouts.value[id]; if (!w) return () => {}; workouts.value = without(workouts.value, id); mark('workouts', id); return () => { workouts.value = { ...workouts.value, [id]: w }; mark('workouts', id); }; }
 export function saveCustom(c: CustomExercise) { customs.value = { ...customs.value, [c.id]: c }; mark('customs', c.id); }
 export function removeCustom(id: string) { const c = customs.value[id]; if (!c) return () => {}; customs.value = without(customs.value, id); mark('customs', id); return () => { customs.value = { ...customs.value, [id]: c }; mark('customs', id); }; }
+/** Ejercicios propios que en realidad ya vienen en la biblioteca, con cuál es cada uno. */
+export const twins = computed<[CustomExercise, Exercise][]>(() => Object.values(customs.value).flatMap(c => { const e = twinOf(c); return e ? [[c, e] as [CustomExercise, Exercise]] : []; }));
+/** Los que se juntaron desde que se abrió la app: una ficha abierta pasa sola a la nueva. */
+export const joined = signal<Record<string, string>>({});
+/** Junta ejercicios propios con los de la biblioteca: historial, rutinas, entreno en curso, objetivos y ajustes. Al deshacer, lo que se haya cambiado entre medio no se toca. */
+export function joinExercises(pairs: Record<string, string>) {
+  const old = all(), now = joinInto(old, pairs); if (now === old) return () => {};
+  const put = (a: AppData, b: AppData) => batch(() => {
+    for (const [s, sig] of [['routines', routines], ['customs', customs], ['workouts', workouts]] as [('routines' | 'customs' | 'workouts'), typeof routines][]) { const A: any = a[s], B: any = b[s], m: any = { ...sig.value }; let n = 0; for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) if (A[k] !== B[k] && m[k] === A[k]) { if (B[k]) m[k] = B[k]; else delete m[k]; mark(s, k); n++; } if (n) sig.value = m; }
+    profile.value = { ...profile.value, ex: b.profile.ex, goals: b.profile.goals }; mark('kv', 'profile'); if (a.live !== b.live && live.value === a.live) { live.value = b.live; mirror(); mark('kv', 'live'); }
+  }); put(old, now); joined.value = { ...joined.value, ...pairs }; return () => { const j = { ...joined.value }; for (const k in pairs) delete j[k]; batch(() => { put(now, old); joined.value = j; }); };
+}
 export function saveBody(e: BodyEntry) { const p = body.value.find(x => x.d === e.d); body.value = [...body.value.filter(x => x.d !== e.d), { ...p, ...e }].sort((a, b) => (a.d < b.d ? -1 : 1)); mark('kv', 'body'); }
 export function removeBody(d: string) { const old = body.value; body.value = old.filter(x => x.d !== d); mark('kv', 'body'); return () => { body.value = old; mark('kv', 'body'); }; }
 export function patchProfile(p: Partial<Profile>) { profile.value = { ...profile.value, ...p }; mark('kv', 'profile'); }

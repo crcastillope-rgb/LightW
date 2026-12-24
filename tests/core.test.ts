@@ -3,10 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { advise, barOf, insights, parseRange, platesFor, stepOf, warmup } from '../src/core/coach';
-import { ALIAS, BY_ID, increment, LIBRARY, resolve, search, similar, usesBar } from '../src/core/exercises';
+import { ALIAS, BY_ID, increment, LIBRARY, resolve, search, similar, twinOf, usesBar } from '../src/core/exercises';
 import { goalText } from '../src/core/goals';
 import { gradeOf } from '../src/core/grade';
 import { fixText, importRows, parseCSV, parseDate } from '../src/core/importers';
+import { joinInto } from '../src/core/join';
 import { cleanLive, cleanProfile, cleanRoutine, cleanSet, cleanWorkout, counts, makeBackup, merge, readBackup, toCSV, toData } from '../src/core/migrate';
 import { PROGRAMS, programRoutines } from '../src/core/programs';
 import { buildIndex, e1rm, lastSets, muscleSets, sameSet, streak, volumeOf, weeks } from '../src/core/stats';
@@ -85,6 +86,19 @@ test('los ejercicios de la 4.1 se encuentran por su nombre y al importar', () =>
   assert.ok(search(LIBRARY, 'cuello').length >= 5); assert.equal(uno('sentadilla frontal'), 'front_squat'); assert.equal(uno('press arnold'), 'arnold'); assert.equal(uno('pesa rusa'), 'kb_swing'); assert.equal(uno('burpee'), 'burpee');
   for (const [n, id] of [['Lying Neck Curls (Weighted)', 'neck_flex'], ['Lying Neck Extension (Weighted)', 'neck_ext'], ['Front Squat', 'front_squat'], ['Goblet Squat', 'goblet'], ['Arnold Press (Dumbbell)', 'arnold'], ['Chin Up', 'chinup'], ['Sumo Deadlift', 'sumo_dl'], ['Ab Wheel', 'ab_wheel'], ['Rowing Machine', 'rower'], ['Upright Row (Barbell)', 'upright_row']]) assert.equal(trae(n), id, n);
   assert.equal(trae('Bench Press (Barbell)'), 'bench'); assert.equal(trae('Squat (Barbell)'), 'squat'); assert.equal(trae('Deadlift (Barbell)'), 'deadlift');
+});
+test('el cardio nuevo de Hevy entra en minutos', () => {
+  const H = ['title', 'start_time', 'end_time', 'exercise_title', 'set_type', 'weight_kg', 'reps', 'distance_km', 'duration_seconds'], a = importRows([H, ['Cardio', '3 dic 2026, 19:00', '3 dic 2026, 19:40', 'Rowing Machine', 'normal', '', '', '', '600'], ['Cardio', '3 dic 2026, 19:00', '3 dic 2026, 19:40', 'Dead Hang', 'normal', '', '', '', '45']], emptyData()); assert.equal(a.customs.length, 0);
+  assert.deepEqual(a.workouts[0].items.map(i => [i.ex, i.sets[0].mins, i.sets[0].secs]), [['rower', 10, undefined], ['dead_hang', undefined, 45]]);
+});
+test('un ejercicio propio que ahora viene en LightW se junta sin perder nada', () => {
+  const c = (id: string, name: string, metric: any = 'weight', o = {}) => ({ id, name, metric, group: 'otro', muscles: [], ...o }), d = emptyData(); for (const x of [c('c1', 'Lying Neck Curls (Weighted)'), c('c2', 'Elliptical Trainer', 'time'), c('c3', 'Mi invento'), c('c4', 'Lying Neck Extension', 'weight', { apart: true }), c('c5', 'Lateral Neck Flexion', 'cardio')]) d.customs[x.id] = x;
+  assert.deepEqual(Object.values(d.customs).map(x => twinOf(x)?.id), ['neck_flex', 'elliptical', undefined, undefined, undefined], 'solo si se llama igual, se anota parecido y no se pidió dejarlo aparte'); assert.ok(resolve('c1', d.customs).anim, 'mientras tanto ya se ve con su movimiento'); assert.equal(resolve('c3', d.customs).anim, null);
+  d.workouts = { a: W('a', 0, [['c1', [S(5, 12), S(5, 10)]], ['c2', [{ kind: 'normal', secs: 600 }]]]), b: W('b', 1, [['squat', [S(80, 5)]]]) }; d.routines = { r: { id: 'r', name: 'Cuello', days: [1], order: 1, created: 1, updated: 1, items: [{ ex: 'c1', range: '10–12', rest: 60, sets: [S(5, 12)] }] } }; d.live = { id: 'l', name: 'Cuello', start: 1, updated: 1, items: [{ ex: 'c2', sets: [{ kind: 'normal', secs: 300, ok: true, plan: { kind: 'normal', secs: 300 } }] }] };
+  d.profile = { ...d.profile, ex: { c1: { note: 'con toalla', fav: true }, neck_flex: { rest: 45 } }, goals: [{ id: 'g', ex: 'c1', kg: 10, reps: 10, created: 1 }] }; const copy = structuredClone(d), n = joinInto(d, { c1: 'neck_flex', c2: 'elliptical', zz: 'squat' });
+  assert.deepEqual(d, copy, 'no toca lo que recibe'); assert.deepEqual(n.workouts.a.items.map(i => i.ex), ['neck_flex', 'elliptical']); assert.deepEqual(n.workouts.a.items[0].sets, d.workouts.a.items[0].sets); assert.equal(n.workouts.a.items[1].sets[0].mins, 10); assert.equal(n.workouts.a.items[1].sets[0].secs, undefined); assert.equal(n.workouts.b, d.workouts.b);
+  assert.equal(n.routines.r.items[0].ex, 'neck_flex'); assert.equal(n.routines.r.items[0].range, '10–12'); assert.deepEqual(n.live!.items[0].sets[0], { kind: 'normal', ok: true, mins: 5, plan: { kind: 'normal', mins: 5 } }); assert.deepEqual(n.profile.ex, { neck_flex: { note: 'con toalla', fav: true, rest: 45 } }); assert.equal(n.profile.goals![0].ex, 'neck_flex'); assert.deepEqual(Object.keys(n.customs), ['c3', 'c4', 'c5']); assert.equal(joinInto(d, {}), d);
+  assert.equal(buildIndex(Object.values(n.workouts), id => resolve(id, n.customs)).best.get('neck_flex')?.kg, 5, 'el historial aparece en el nuevo'); assert.equal(toData(JSON.parse(JSON.stringify(d))).customs.c4.apart, true);
 });
 test('el cuello parte suave: sube de a poco y no cuenta como algo que falte', () => {
   const e = BY_ID.get('neck_flex')!; assert.equal(e.group, 'cuello'); assert.equal(increment(e), 1.25); assert.ok(!usesBar(e)); for (const p of PROGRAMS) for (const x of programRoutines(p, 0, id => r(id).metric)) for (const i of x.items) assert.notEqual(BY_ID.get(i.ex)!.group, 'cuello', 'ningún plan lo trae puesto');
