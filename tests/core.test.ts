@@ -102,6 +102,8 @@ test('un ejercicio propio que ahora viene en LightW se junta sin perder nada', (
 });
 test('el cuello parte suave: sube de a poco y no cuenta como algo que falte', () => {
   const e = BY_ID.get('neck_flex')!; assert.equal(e.group, 'cuello'); assert.equal(increment(e), 1.25); assert.ok(!usesBar(e)); for (const p of PROGRAMS) for (const x of programRoutines(p, 0, id => r(id).metric)) for (const i of x.items) assert.notEqual(BY_ID.get(i.ex)!.group, 'cuello', 'ningún plan lo trae puesto');
+  const ws = Array.from({ length: 10 }, (_, k) => W('w' + k, k * 4, [['neck_flex', [S(5, 12)]], ['squat', [S(100, 8)]]])), n = insights(ix(ws), r, 3, addDays(T0, 37)); assert.ok(n.some(x => x.kind === 'stall' && x.ex === 'squat')); assert.ok(!n.some(x => x.ex === 'neck_flex'), 'no apura al cuello por mantener el peso');
+  const sube = Array.from({ length: 6 }, (_, k) => W('u' + k, k * 4, [['neck_flex', [S(5 + k * 5, 12)]]])); assert.ok(stepOf(e, ix(sube).byEx.get('neck_flex')!) <= 2.5, 'aunque la persona suba de a 5, se propone menos');
 });
 test('nota, racha, semanas y consejos', () => {
   const ws = Array.from({ length: 10 }, (_, k) => W('w' + k, k * 4, [['bench', [S(80 + k, 8)]], ['squat', [S(100, 8)]]])), i = ix(ws), now = addDays(T0, 37); const g = gradeOf({ ...ws[9], done: 1 }, i, r); assert.ok(g.q >= 6 && g.q <= 7); assert.equal(g.prs, 1); assert.ok(gradeOf({ ...ws[9], done: 0.2 }, i, r).q < 5, 'un entreno a medias no llega a «Bueno»'); assert.ok(streak(i, now) >= 5); assert.equal(weeks(i, 6, now).length, 6);
