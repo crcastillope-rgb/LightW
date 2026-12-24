@@ -58,6 +58,13 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 - `src/data/photos.ts`: fotos de los entrenos, que se guardan solo en el teléfono.
 - `src/styles.css` ahora junta varias hojas: `base.css` (colores y medidas en `:root`), `games/games.css`, `compartir.css`, `comunidad.css` y `espalda.css`.
 
+## Comida (versión 3.1)
+- `src/screens/food.tsx` conecta el registro de ingesta con LightW: tarjeta en Hoy, página «Comida» y respaldo. Todo lo propio de LightW va ahí.
+- `src/food/ingesta.js` y `ingesta.d.ts` se construyen en otro proyecto. **No se editan aquí**: se reemplazan enteros cuando sale una versión nueva. Lo que haya que ajustar se hace desde el puente (opciones `colores` y `css`).
+- El registro vive en su propio *shadow root*: los estilos de LightW no le llegan. Los colores se le pasan en `COLORS`.
+- El tipo de día sale del entreno hecho o de la rutina que toca, y la fuerza sale de las marcas. Peso y cintura se guardan solo en las medidas de LightW.
+- Las comidas quedan en localStorage `registro-ingesta-v2`. No entran en las copias automáticas; sí en «Guardar un respaldo» (campo `ingesta`). «Borrar todos mis datos» no las borra: eso se hace en Comida, Plan.
+
 ## Código
 - TypeScript estricto + Preact con señales. Estilo compacto (líneas largas): respétalo y no reformatees archivos completos.
 - Preact 11: los números en `style` necesitan unidad (`px`).

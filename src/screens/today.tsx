@@ -15,6 +15,7 @@ import { openSheet } from '../ui/nav';
 import { Pic } from '../ui/pic';
 import { SheetTop, Line } from '../ui/kit';
 import { openExercise } from './exercises';
+import { FoodCard } from './food';
 import { GoalsSection } from './goals';
 import { openLogger, startEmpty, startRoutine } from './logger';
 import { daysText, estimate, openCoverage, openPrograms, openRoutine, routineZones, editRoutine } from './routines';
@@ -33,7 +34,7 @@ export function TodayScreen() {
     plan = main.length ? main : calm, r = plan[0], real = done.find(w => !isSoft(w)) || (main.length ? undefined : done[0]), hasAny = routineList.value.length > 0 || ix.list.length > 0;
   return <><header class="top"><h1>{cap(DAYS[wd - 1])} {d.getDate()}<small>de {MONTHS[d.getMonth()]}</small></h1><IconButton icon="gear" label="Ajustes" onClick={openSettings} /></header>
     {updateReady.value && <button type="button" class="upd" onClick={applyUpdate}><Icon n="spin" s={20} /><b>Hay una versión nueva</b><span>Actualizar</span></button>}
-    {!hasAny ? <Welcome /> : <><WeekStrip now={now} />{live.value ? <LiveCard /> : real ? <DoneCard id={real.id} /> : r ? <Poster r={r} more={plan.length > 1 || routineList.value.length > 1} /> : <RestCard now={now} />}{main.length > 0 && calm.map(q => <Also r={q} w={done.find(w => w.rid === q.id)?.id} />)}{!live.value && !real && r && <Targets r={r} />}<GoalsSection /><WeekMuscles now={now} /><LastWorkout skip={done.map(w => w.id)} /><BackupNudge now={now} /></>}</>;
+    {!hasAny ? <><Welcome /><FoodCard quiet /></> : <><WeekStrip now={now} />{live.value ? <LiveCard /> : real ? <DoneCard id={real.id} /> : r ? <Poster r={r} more={plan.length > 1 || routineList.value.length > 1} /> : <RestCard now={now} />}{main.length > 0 && calm.map(q => <Also r={q} w={done.find(w => w.rid === q.id)?.id} />)}{!live.value && !real && r && <Targets r={r} />}<FoodCard /><GoalsSection /><WeekMuscles now={now} /><LastWorkout skip={done.map(w => w.id)} /><BackupNudge now={now} /></>}</>;
 }
 function WeekStrip({ now }: { now: number }) {
   const ix = index.value, from = startOfWeek(now), tk = dayKey(now), goal = profile.value.goal, l = Array.from({ length: 7 }, (_, i) => { const t = addDays(from, i), k = dayKey(t); return { i, k, w: ix.days.get(k), r: routineList.value.filter(r => r.days.includes(i + 1)), past: k < tk, today: k === tk, n: new Date(t).getDate() }; }), n = l.filter(x => x.w).length;
