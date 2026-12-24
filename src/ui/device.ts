@@ -1,4 +1,5 @@
 /** Lo que depende del teléfono: descanso con sonido y aviso, pantalla encendida, instalar, actualizar y archivos. */
+import { toast } from './kit';
 import { signal, effect } from '@preact/signals';
 import { live, editLive, flush, profile, setLive, ex } from '../data/store';
 import { nextSet, setTag } from '../data/session';
@@ -48,6 +49,17 @@ export const standalone = () => matchMedia('(display-mode: standalone)').matches
 // ---- pantalla encendida mientras entrenas ----
 let lock: any = null, want = false; const grab = async () => { if (!want || lock || document.hidden || inClaude) return; try { lock = await (navigator as any).wakeLock?.request('screen'); lock?.addEventListener('release', () => (lock = null)); } catch { lock = null; } };
 export function keepAwake(on: boolean) { want = on && profile.value.awake; if (want) void grab(); else { lock?.release?.().catch(() => {}); lock = null; } } document.addEventListener('visibilitychange', () => void grab());
+
+/** Dirección pública de la app, para armar enlaces: dentro de Claude no sirve la de la página. */
+export const appUrl = () => (inClaude ? 'https://crcastillope-rgb.github.io/LightW/' : location.origin + location.pathname.replace(/index\.html$/, ''));
+
+// ---- texto ----
+/** Copia un texto; si el teléfono no deja, lo intenta a la antigua. */
+export async function copyText(t: string): Promise<boolean> { try { await navigator.clipboard.writeText(t); return true; } catch { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* bloqueado */ } a.remove(); return ok; } }
+/** Lee lo copiado; null si no se puede (entonces se pega a mano). */
+export async function pasteText(): Promise<string | null> { try { return await navigator.clipboard.readText(); } catch { return null; } }
+/** Abre el menú de compartir del teléfono con un texto; si no hay, lo copia. */
+export async function shareText(text: string, copied = 'Copiado: pégalo donde quieras'): Promise<boolean> { if ((navigator as any).share && !inClaude) try { await navigator.share({ text }); return true; } catch (e: any) { if (e?.name === 'AbortError') return false; } if (await copyText(text)) { toast(copied); return true; } toast('No pude copiar. Mantén apretado el código para copiarlo.'); return false; }
 
 // ---- archivos ----
 export async function saveFile(name: string, data: Blob): Promise<boolean> {

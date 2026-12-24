@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#333"><canvas id="c" style="display:block"></canvas>
+<script type="module">
+import { createFigure, EX, keyPhase, GROUP, RIGS } from '../../tmp-build/render.js';
+const c = document.getElementById('c'); let F, err = null, ok = false;
+const wait = () => new Promise(r => setTimeout(r));
+function start(colors, o = {}) { F?.dispose(); const n = c.cloneNode(); document.getElementById('c').replaceWith(n); window.CV = n; ok = false; F = createFigure(n, { base: new URL('../../public/', location.href).href, maxDpr: 1, colors, ...o, onReady: e => { err = e ? String(e) : null; ok = true; } }); }
+const BODY = { id: 'body', a: { c: [''], d: [1], cyc: 1 } };
+const role = e => ({ m: e.r3?.m || e.m, m2: e.r3?.m2 || e.m2 || [], m3: e.r3?.m3 || [] });
+window.T = {
+  ready: () => ok, err: () => err, ids: () => EX.map(e => e.id).filter(id => RIGS[id]), start,
+  // imagen de un ejercicio en su momento clave, con la cámara con la que parte el visor
+  async shot(id, s) { const e = EX.find(x => x.id === id), n = document.querySelector('canvas'); size2(n, s, s); F.set({ id, a: e.a, roles: role(e) }); await wait(); const k = keyPhase(e.a); for (let i = 0; i < 3; i++) F.draw(k, 5); return n.toDataURL('image/png'); },
+  muscles: () => Object.keys(GROUP),
+  async grid(ids, ph, C = 8, W = 230) { const n = document.querySelector('canvas'), g = document.createElement('canvas'), x = g.getContext('2d'); g.width = C * W; g.height = Math.ceil(ids.length / C) * W; x.fillStyle = '#1a0f24'; x.fillRect(0, 0, g.width, g.height); size2(n, W, W); for (const [i, id] of ids.entries()) { const e = EX.find(z => z.id === id); F.set({ id, a: e.a, roles: role(e) }); await wait(); for (let k = 0; k < 3; k++) F.draw(ph ?? keyPhase(e.a), 5); x.drawImage(n, (i % C) * W, Math.floor(i / C) * W, W, W); x.fillStyle = '#fff'; x.font = '12px sans-serif'; x.fillText(id, (i % C) * W + 6, Math.floor(i / C) * W + 15); } return g.toDataURL('image/jpeg', 0.9); },
+  async body(w, h, view, roles, ph) { const n = document.querySelector('canvas'); size2(n, w, h); F.set({ ...BODY, roles: { m: roles || [] } }); F.abs(Math.PI / 2 + view, ph); await wait(); for (let i = 0; i < 3; i++) F.draw(0, 5); return n.toDataURL('image/png'); },
+};
+
+// hoja de revisión: una fila por ejercicio, F fases x V vistas
+window.T.sheet = async (ids, phases, views, W) => { const n = document.querySelector('canvas'), g = document.createElement('canvas'), x = g.getContext('2d'); g.width = phases.length * views.length * W; g.height = ids.length * W; x.fillStyle = '#1a0f24'; x.fillRect(0, 0, g.width, g.height); size2(n, W, W);
+  for (const [i, id] of ids.entries()) { const e = EX.find(z => z.id === id); for (const [j, v] of views.entries()) { F.set({ id, a: e.a, roles: role(e) }); await wait(); if (v != null) F.abs(v[0], v[1]); for (const [k, ph] of phases.entries()) { F.draw(ph, 5); F.draw(ph, 5); x.drawImage(n, (j * phases.length + k) * W, i * W, W, W); } } x.fillStyle = '#ffd36b'; x.font = 'bold 15px sans-serif'; x.fillText(id, 6, i * W + 16); x.strokeStyle = '#59407a'; x.strokeRect(0, i * W, g.width, W); }
+  return g.toDataURL('image/jpeg', 0.86); };
+function size2(n, w, h) { n.style.width = w + 'px'; n.style.height = h + 'px'; }
+start();
+</script>

@@ -6,7 +6,8 @@ from PIL import Image
 R = sys.argv[1]; OUT = 'public/img'; SOLO = '--solo' in sys.argv; crops = json.load(open('src/assets/crops.json')) if SOLO else {}; tot = 0
 for f in sorted(glob.glob(R + '/ex/*.png')):
     n = os.path.basename(f)[:-4]; im = Image.open(f).convert('RGBA'); im.save(f'{OUT}/ex/{n}.webp', quality=80, method=6, alpha_quality=80); tot += os.path.getsize(f'{OUT}/ex/{n}.webp')
-    a = np.array(im)[..., 3]; S = a.shape[0]; m = cv2.morphologyEx((a > 220).astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))); y, x = np.where(m); x0, x1, y0, y1 = x.min(), x.max(), y.min(), y.max(); s = max(x1 - x0, y1 - y0) * 1.08; cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    q = R + f'/solo/{n}.png'; a = np.array(Image.open(q).convert('RGBA') if os.path.exists(q) else im)[..., 3]; S = a.shape[0]   # la miniatura se recorta sin las columnas del fondo
+    m = cv2.morphologyEx((a > 220).astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))); y, x = np.where(m); x0, x1, y0, y1 = x.min(), x.max(), y.min(), y.max(); s = max(x1 - x0, y1 - y0) * 1.08; cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     crops[n] = [round((cx - s / 2) / S * 100, 1), round((cy - s / 2) / S * 100, 1), round(s / S * 100, 1)]   # izquierda, arriba y lado, en % de la imagen
 print(len(crops), 'imágenes', tot // 1024, 'KB')
 if SOLO: json.dump(crops, open('src/assets/crops.json', 'w'), separators=(',', ':')); sys.exit()

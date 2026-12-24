@@ -7,7 +7,7 @@ import { buzz, calm, expand, fly, originOf, play, S, settle, shrink, slideIn, sl
 
 export type Tab = 'hoy' | 'rutinas' | 'gente' | 'progreso' | 'ejercicios';
 /** La comunidad se suma al partir, solo si hay servidor. */
-export const TABS: Tab[] = ['hoy', 'rutinas', 'progreso', 'ejercicios'];
+export const TABS: Tab[] = ['hoy', 'rutinas', 'gente', 'progreso', 'ejercicios'];
 export const tab = signal<Tab>('hoy'), tabDir = signal(0);
 type Kind = 'page' | 'sheet' | 'ghost';
 export interface Layer { id: number; kind: Kind; key?: string; body: () => ComponentChildren; origin: Origin | null; closing: { value: boolean }; from?: { y: number; s: number }; onClose?: () => void; cls?: string; label?: string; /** se puede cerrar arrastrando */ drag: boolean }

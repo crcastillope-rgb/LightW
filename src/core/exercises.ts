@@ -1,7 +1,7 @@
 /** Biblioteca de ejercicios + los que crea la persona. */
 // @ts-ignore: la biblioteca es JavaScript
 import { EX, MUS, GRP } from '../engine/library';
-import { GROUP } from '../engine/placement';
+import { GROUP } from '../engine/muscles';
 import { FIELDS, type CustomExercise, type Field, type Metric } from './types';
 import { norm } from './util';
 

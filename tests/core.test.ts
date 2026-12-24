@@ -4,12 +4,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { advise, barOf, insights, parseRange, platesFor, stepOf, warmup } from '../src/core/coach';
 import { BY_ID, LIBRARY, resolve, search, similar } from '../src/core/exercises';
+import { goalText } from '../src/core/goals';
 import { gradeOf } from '../src/core/grade';
 import { fixText, importRows, parseCSV, parseDate } from '../src/core/importers';
-import { cleanLive, cleanRoutine, cleanWorkout, counts, makeBackup, merge, readBackup, toCSV, toData } from '../src/core/migrate';
+import { cleanLive, cleanProfile, cleanRoutine, cleanSet, cleanWorkout, counts, makeBackup, merge, readBackup, toCSV, toData } from '../src/core/migrate';
 import { PROGRAMS, programRoutines } from '../src/core/programs';
 import { buildIndex, e1rm, lastSets, muscleSets, sameSet, streak, volumeOf, weeks } from '../src/core/stats';
 import { emptyData, type SetData, type Workout } from '../src/core/types';
+import { barIn, fit, fromUnit, LB_PLATES, plateKg, toUnit, withUnit } from '../src/core/units';
 import { addDays, ago, clock, dayKey, duration, joinY, startOfWeek, weekday } from '../src/core/util';
 
 const r = (id: string) => resolve(id, {}), T0 = new Date(2026, 5, 1, 19).getTime();
@@ -72,10 +74,24 @@ test('importa el archivo de ejemplo de Hevy', () => {
   assert.equal(fixText('MÃ¡quina'), 'Máquina'); assert.equal(dayKey(parseDate('10 dic 2026, 20:24')), '2026-12-10'); assert.equal(dayKey(parseDate('2026-12-10 20:24')), '2026-12-10');
 });
 test('biblioteca, búsqueda, alternativas y planes', () => {
-  assert.equal(LIBRARY.length, 73); for (const e of LIBRARY) { assert.ok(e.anim && e.main.length && e.steps.length, e.id); } assert.equal(search(LIBRARY, 'press banca')[0].group, 'pecho'); assert.equal(search(LIBRARY, 'sentadilla')[0].id, 'squat'); assert.ok(search(LIBRARY, 'biceps polea').some(e => e.id === 'cable_curl'));
+  assert.equal(LIBRARY.length, 74); for (const e of LIBRARY) { assert.ok(e.anim && e.main.length && e.steps.length, e.id); } assert.equal(search(LIBRARY, 'press banca')[0].group, 'pecho'); assert.equal(search(LIBRARY, 'sentadilla')[0].id, 'squat'); assert.ok(search(LIBRARY, 'biceps polea').some(e => e.id === 'cable_curl'));
   assert.ok(similar(BY_ID.get('bench')!, LIBRARY).some(e => e.id === 'db_bench')); assert.ok(!similar(BY_ID.get('bench')!, LIBRARY).some(e => e.id === 'squat')); for (const p of PROGRAMS) { assert.equal(p.plan.flatMap(x => x.days).length, p.days); for (const x of programRoutines(p, 0, id => r(id).metric)) for (const i of x.items) assert.ok(BY_ID.has(i.ex), i.ex); }
 });
 test('nota, racha, semanas y consejos', () => {
   const ws = Array.from({ length: 10 }, (_, k) => W('w' + k, k * 4, [['bench', [S(80 + k, 8)]], ['squat', [S(100, 8)]]])), i = ix(ws), now = addDays(T0, 37); const g = gradeOf({ ...ws[9], done: 1 }, i, r); assert.ok(g.q >= 6 && g.q <= 7); assert.equal(g.prs, 1); assert.ok(gradeOf({ ...ws[9], done: 0.2 }, i, r).q < 5, 'un entreno a medias no llega a «Bueno»'); assert.ok(streak(i, now) >= 5); assert.equal(weeks(i, 6, now).length, 6);
   const n = insights(i, r, 3, now); assert.ok(n.some(x => x.kind === 'up' && x.ex === 'bench')); assert.ok(n.some(x => x.kind === 'stall' && x.ex === 'squat')); assert.equal(lastSets(i, 'bench', 'w9')!.w.id, 'w8');
+});
+
+test('libras: se escriben, se guardan en kilos y vuelven a salir redondas', () => {
+  for (const x of [2.5, 5, 45, 52.5, 100, 135, 225, 315, 1.25]) { const kg = fromUnit(x, 'lb'); assert.equal(toUnit(kg, 'lb'), x); assert.equal(toUnit(JSON.parse(JSON.stringify(cleanSet({ kg, reps: 5 }))).kg, 'lb'), x); }
+  assert.equal(withUnit(60, 'kg'), '60 kg'); assert.equal(withUnit(60, 'lb'), '132,3 lb'); assert.equal(toUnit(60, 'kg'), 60); assert.equal(fromUnit(60, 'kg'), 60);
+  assert.equal(barIn(20, 'lb'), 45); assert.equal(barIn(15, 'lb'), 35); assert.equal(barIn(20, 'kg'), 20); assert.equal(barIn(0, 'lb'), 0); assert.deepEqual(platesFor(135, 45, LB_PLATES), { side: [45], rest: 0 }); assert.deepEqual(platesFor(185, 45, LB_PLATES).side, [45, 25]); assert.equal(plateKg(45, 'lb'), 20); assert.equal(plateKg(20, 'kg'), 20);
+});
+test('en libras el consejo propone pesos que existen en libras', () => {
+  const e = BY_ID.get('bench')!, S = (lb: number, reps: number) => ({ kind: 'normal' as const, kg: fromUnit(lb, 'lb'), reps }), w = (id: string, day: number, lb: number, r: number): Workout => ({ id, name: 'x', start: Date.now() - day * 864e5, end: Date.now() - day * 864e5 + 36e5, items: [{ ex: 'bench', sets: [S(lb, r), S(lb, r)] }] }), ws = { a: w('a', 21, 175, 8), b: w('b', 14, 180, 8), c: w('c', 7, 185, 8) }, h = buildIndex(ws, id => resolve(id, {}), 80).byEx.get('bench')!;
+  assert.equal(stepOf(e, h, undefined, 'lb'), 5); const v = advise(e, h, [{ kind: 'normal', reps: 8 }, { kind: 'normal', reps: 8 }], '6–8', undefined, Date.now(), 'lb'); assert.equal(v.move, 'up'); assert.match(v.title, /190 lb/); assert.match(v.why, /185 lb/); assert.equal(toUnit(v.sets[0]!.kg!, 'lb'), 190);
+  // lo que se hizo en kilos se propone en un peso que se puede armar con discos de libras
+  const K = (kg: number): Workout => ({ id: 'k', name: 'x', start: Date.now() - 5 * 864e5, end: Date.now(), items: [{ ex: 'bench', sets: [S(0, 0), S(0, 0)].map(() => ({ kind: 'normal' as const, kg, reps: 6 })) }] }), hk = buildIndex({ k: K(62.5) }, id => resolve(id, {}), 80).byEx.get('bench')!, q = advise(e, hk, [{ kind: 'warmup', kg: 40, reps: 8 }, { kind: 'normal', reps: 8 }], '6–8', undefined, Date.now(), 'lb'); assert.match(q.title, /140 lb × 7/); assert.match(q.why, /137,8 lb/); assert.equal(toUnit(q.sets[1]!.kg!, 'lb'), 140); assert.equal(toUnit(q.sets[0]!.kg!, 'lb'), 90); assert.equal(fit(60, 'kg'), 60); assert.equal(toUnit(fit(60, 'lb'), 'lb'), 130); assert.equal(toUnit(fit(5, 'lb'), 'lb'), 10); assert.equal(fit(fromUnit(52.5, 'lb'), 'lb'), fromUnit(52.5, 'lb'));
+  const k = advise(e, h, [{ kind: 'normal', reps: 8 }], '8–12'); assert.match(k.title, /kg/); const p = cleanProfile({ unit: 'lb', platesLb: [45, 25, -1], ex: { bench: { unit: 'kg' }, squat: { unit: 'otra' } } }); assert.equal(p.unit, 'lb'); assert.deepEqual(p.platesLb, [45, 25]); assert.deepEqual(p.ex, { bench: { unit: 'kg' } }); assert.equal(cleanProfile({}).unit, undefined);
+  assert.equal(goalText({ id: 'g', ex: 'bench', kg: fromUnit(225, 'lb'), reps: 5, created: 1 }, e, 'lb'), '225 lb × 5');
 });

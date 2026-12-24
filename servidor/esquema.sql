@@ -60,8 +60,10 @@ create table if not exists public.semanas (
   quien uuid not null references public.perfiles (id) on delete cascade,
   semana date not null, dias smallint not null default 0 check (dias between 0 and 7), discos integer not null default 0 check (discos between 0 and 2000),
   corre integer check (corre between 0 and 1000000), pega integer check (pega between 0 and 1000000), ritmo integer check (ritmo between 0 and 1000),
+  datos jsonb not null default '{}',
   primary key (quien, semana)
 );
+alter table public.semanas add column if not exists datos jsonb not null default '{}';
 create table if not exists public.avisos (
   id uuid primary key default gen_random_uuid(),
   para uuid not null references public.perfiles (id) on delete cascade,
@@ -206,11 +208,15 @@ declare u uuid := lw.yo(); v timestamptz := (select visto from public.perfiles w
   update public.perfiles set visto = clock_timestamp() where id = u; end $$;
 create or replace function public.lw_pendientes() returns integer language plpgsql stable security definer set search_path = '' as $$
 declare u uuid := lw.yo(); begin return (select count(*) from public.seguidos s where s.a = u and s.estado = 'pide') + (select count(*) from public.avisos a join public.perfiles p on p.id = a.para where a.para = u and a.creado > p.visto); end $$;
-create or replace function public.lw_semana(semana date, dias integer, discos integer, corre integer default null, pega integer default null, ritmo integer default null) returns void language plpgsql security definer set search_path = '' as $$
+-- Solo pasan números dentro de rango y un código de skin bien formado: nada de lo que mande el teléfono se guarda tal cual.
+create or replace function lw.entre(x text, tope integer) returns integer language sql immutable set search_path = '' as $$ select case when x ~ '^[0-9]{1,8}$' then least(x::integer, tope) end $$;
+create or replace function lw.semana(m jsonb) returns jsonb language sql immutable set search_path = '' as $$ select jsonb_strip_nulls(jsonb_build_object('pts', lw.entre(m->>'pts', 1000), 'goal', lw.entre(m->>'goal', 7), 'on', lw.entre(m->>'on', 2000), 'rests', lw.entre(m->>'rests', 2000), 'marks', lw.entre(m->>'marks', 200), 'retos', lw.entre(m->>'retos', 2000), 'done', lw.entre(m->>'done', 3), 'streak', lw.entre(m->>'streak', 5000), 'skin', case when m->>'skin' ~ '^LW-[0-9A-Z]{5}-[0-9A-Z]{6}$' then m->>'skin' end)) $$;
+drop function if exists public.lw_semana(date, integer, integer, integer, integer, integer);
+create or replace function public.lw_semana(semana date, dias integer, discos integer, corre integer default null, pega integer default null, ritmo integer default null, mas jsonb default '{}') returns void language plpgsql security definer set search_path = '' as $$
 #variable_conflict use_column
-declare u uuid := lw.yo(); begin if lw_semana.semana not between current_date - 8 and current_date + 1 then return; end if; insert into public.semanas as s values (u, lw_semana.semana, lw_semana.dias, lw_semana.discos, lw_semana.corre, lw_semana.pega, lw_semana.ritmo) on conflict (quien, semana) do update set dias = excluded.dias, discos = excluded.discos, corre = excluded.corre, pega = excluded.pega, ritmo = excluded.ritmo; end $$;
+declare u uuid := lw.yo(); begin if lw_semana.semana not between current_date - 8 and current_date + 1 then return; end if; insert into public.semanas as s values (u, lw_semana.semana, lw_semana.dias, lw_semana.discos, lw_semana.corre, lw_semana.pega, lw_semana.ritmo, lw.semana(coalesce(lw_semana.mas, '{}'))) on conflict (quien, semana) do update set dias = excluded.dias, discos = excluded.discos, corre = excluded.corre, pega = excluded.pega, ritmo = excluded.ritmo, datos = excluded.datos; end $$;
 create or replace function public.lw_ranking(semana date) returns setof jsonb language plpgsql stable security definer set search_path = '' as $$
-declare u uuid := lw.yo(); begin return query select jsonb_build_object('by', lw.persona(u, p.id), 'days', coalesce(s.dias, 0), 'plates', coalesce(s.discos, 0), 'best', jsonb_strip_nulls(jsonb_build_object('corre', s.corre, 'pega', s.pega, 'ritmo', s.ritmo))) from public.perfiles p left join public.semanas s on s.quien = p.id and s.semana = lw_ranking.semana where p.id = u or (exists (select 1 from public.seguidos f where f.quien = u and f.a = p.id and f.estado = 'ok') and not lw.bloqueado(u, p.id)) order by coalesce(s.discos, 0) desc, coalesce(s.dias, 0) desc limit 60; end $$;
+declare u uuid := lw.yo(); begin return query select jsonb_build_object('by', lw.persona(u, p.id), 'days', coalesce(s.dias, 0), 'plates', coalesce(s.discos, 0), 'best', jsonb_strip_nulls(jsonb_build_object('corre', s.corre, 'pega', s.pega, 'ritmo', s.ritmo))) || coalesce(s.datos, '{}') from public.perfiles p left join public.semanas s on s.quien = p.id and s.semana = lw_ranking.semana where p.id = u or (exists (select 1 from public.seguidos f where f.quien = u and f.a = p.id and f.estado = 'ok') and not lw.bloqueado(u, p.id)) order by coalesce((s.datos->>'pts')::integer, 0) desc, coalesce(s.discos, 0) desc, coalesce(s.dias, 0) desc limit 60; end $$;
 
 -- ---- altas y recuperación (solo las llama la función «cuenta» del servidor) ----
 create or replace function public.lw_admin_revisar(usuario text, invitacion text) returns jsonb language plpgsql stable security definer set search_path = '' as $$

@@ -23,6 +23,8 @@ export interface Pose {
   /** tobillos en un punto fijo (reemplaza a `f`) */ fw?: (number[] | null)[];
   /** hacia dónde apunta la punta del pie y, si hace falta, hacia dónde mira el empeine (reemplaza a `t`) */ td?: (number[] | null)[];
   /** hacia dónde apunta la rodilla (reemplaza a `k`) */ kd?: (number[] | null)[];
+  /** mano que toma algo: hacia dónde apunta el pulgar (el eje de lo que toma) y, en grados, cuánto se quiebra la muñeca hacia el dorso */ g?: (number[] | null)[];
+  /** cuánto se doblan los dedos de cada pie hacia arriba, en grados */ b?: number[];
 }
 export const pose = (o: Partial<Pose> = {}): Pose => ({ p: [0, 88, 0], r: [0, 0, 0], c: [0, 0, 0], h: [0, 0, 0], a: [[2, -56, 6, 20], [2, -56, 6, 20]], e: [[-1, -0.3, 0.3], [-1, -0.3, 0.3]], f: [[0, ANKLE, 9], [0, ANKLE, 9]], t: [[0, 6], [0, 6]], k: [0.1, 0.1], ...o });
 export function mix(out: Pose, b: Pose, w: number): Pose {

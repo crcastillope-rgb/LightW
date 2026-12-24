@@ -2,3 +2,5 @@
 export { loadAthlete } from '../engine/athlete';
 export { Corre } from './corre';
 export { Pega } from './pega';
+export { Taller } from './taller';
+export { Body } from './rig';
