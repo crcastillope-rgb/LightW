@@ -20,6 +20,8 @@ function subjects(q: Subject): { q: Subject; name: string }[] {
   const g = goalsOf(q.id, profile.value.goals, index.value, ex); return [{ q: { kind: 'entreno', id: q.id }, name: 'Entreno' }, ...g.map(s => ({ q: { kind: 'objetivo', id: s.g.id } as Subject, name: 'Objetivo cumplido' })), ...(index.value.prs.get(q.id) || []).slice(0, 5).map(p => ({ q: { kind: 'record', id: q.id, ex: p.ex } as Subject, name: `Récord, ${ex(p.ex).name.toLowerCase()}` }))];
 }
 const bitmap = async (b: Blob) => { const m = await createImageBitmap(b, { imageOrientation: 'from-image' }), k = Math.min(1, 2200 / Math.max(m.width, m.height)); return k < 1 ? createImageBitmap(m, { resizeWidth: Math.round(m.width * k), resizeHeight: Math.round(m.height * k), resizeQuality: 'high' }) : m; };
+/** La imagen del antes y después, en el tamaño que usa el muro. */
+export async function pairImage(wid: string): Promise<Blob | null> { const d = cardOf({ kind: 'entreno', id: wid }); if (!d?.duo) return null; const l = await Promise.all([d.duo.pre, d.duo.post].map(readPhoto)); if (!l[0] || !l[1]) return null; return blobOf(await renderCard(d, { tpl: 'duo', fmt: 'post', hero: d.heroes[0], img: null, pair: [await bitmap(l[0]), await bitmap(l[1])] }), 'post'); }
 export const openShare = (q: Subject | string, tpl?: string) => openPage(() => <Studio q={typeof q === 'string' ? { kind: 'entreno', id: q } : q} start={tpl} />, { label: 'Compartir', key: 'share' });
 
 function Studio({ q, start }: { q: Subject; start?: string }) {
@@ -45,7 +47,7 @@ function Studio({ q, start }: { q: Subject; start?: string }) {
     {tpl.id === 'foto' && <Button wide icon="camera" onClick={() => void photo()}>{img ? 'Cambiar la foto' : 'Elegir una foto'}</Button>}
     {fmt === 'sticker' && <p class="note">Va sin fondo. Cópialo y pégalo encima de tu foto o video en la historia de Instagram.</p>}
     <button type="button" class="shr-t" onClick={async () => { const v = await prompt('Texto para acompañar', caption, { area: true, label: 'Texto', ok: 'Listo' }); if (v != null) setText(v.trim()); }}><span><small>Texto, se copia solo al compartir</small><b>{caption || 'Sin texto'}</b></span><Icon n="edit" s={20} /></button></div>
-    <div class="bar on"><div class="shr-b">{fmt === 'sticker' && <Button big icon="copy" aria-label="Copiar el sticker" onClick={copy} />}<Button kind="main" big icon="share" disabled={busy} onClick={share}>Compartir</Button>{socialOn() && fmt !== 'sticker' && <Button kind="paper" big icon="gente" disabled={busy} onClick={async () => composeCard(sub.q, async () => (await make())?.b || null, img && tpl.id === 'foto' ? img : null)}>Comunidad</Button>}</div></div></>;
+    <div class="bar on"><div class="shr-b">{fmt === 'sticker' && <Button big icon="copy" aria-label="Copiar el sticker" onClick={copy} />}<Button kind="main" big icon="share" disabled={busy} onClick={share}>Compartir</Button>{socialOn() && fmt !== 'sticker' && <Button kind="paper" big icon="gente" disabled={busy} onClick={async () => composeCard(sub.q, async () => (await make())?.b || null, img && tpl.id === 'foto' ? img : null, tpl.id === 'duo' && 'id' in sub.q ? sub.q.id : undefined)}>Comunidad</Button>}</div></div></>;
 }
 /** Miniaturas de verdad: cada plantilla dibujada con tus datos. */
 function Thumbs({ d, list, on, fmt, o, tick, pick }: { d: Card; list: ReturnType<typeof templatesFor>; on: string; fmt: Fmt; o: Opts; tick: number; pick: (id: string) => void }) {
