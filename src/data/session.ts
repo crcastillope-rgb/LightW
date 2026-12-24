@@ -1,16 +1,21 @@
 /** El entreno en curso: armarlo, marcar series, descansos, superseries y cierre. */
-import { advise, warmup, barOf } from '../core/coach';
+import { advise, warmup } from '../core/coach';
 import { lastSets, prOf, sameSet, score, isWork, type Best, type PR } from '../core/stats';
 import { FIELDS, NEEDS, type Field, type Live, type LiveItem, type LiveSet, type Routine, type RoutineItem, type SetData, type Workout } from '../core/types';
 import { soft } from '../core/exercises';
-import { clone, uid } from '../core/util';
-import { bodyWeight, editLive, ex, index, live, prefs, profile, removeRoutine, routines, saveRoutine, saveWorkout, setLive } from './store';
+import { fit, fromUnit, toUnit, type Unit } from '../core/units';
+import { clone, fmtKg, uid } from '../core/util';
+import { bodyWeight, editLive, ex, index, kgNum, live, prefs, profile, rack, removeRoutine, routines, saveRoutine, saveWorkout, setLive, setUnit, unit } from './store';
 
 const pick = (s: SetData | null | undefined): SetData | undefined => { if (!s) return undefined; const o: SetData = { kind: s.kind }; for (const k of ['kg', 'reps', 'secs', 'mins', 'km'] as const) if (s[k] != null) o[k] = s[k]; return Object.keys(o).length > 1 ? o : undefined; };
 /** Pone a cada serie su meta: la del entrenador si está activo; si no, lo de la última vez o lo escrito en la rutina. */
 export function withPlan(it: RoutineItem | LiveItem): LiveItem {
-  const e = ex(it.ex), h = index.value.byEx.get(it.ex) || [], sets: SetData[] = it.sets.length ? it.sets : [{ kind: 'normal' }, { kind: 'normal' }, { kind: 'normal' }], a = profile.value.coach ? advise(e, h, sets, it.range, prefs(it.ex)) : null, prev = h[0]?.sets;
+  const e = ex(it.ex), h = index.value.byEx.get(it.ex) || [], sets: SetData[] = it.sets.length ? it.sets : [{ kind: 'normal' }, { kind: 'normal' }, { kind: 'normal' }], a = profile.value.coach ? advise(e, h, sets, it.range, prefs(it.ex), undefined, unit(it.ex)) : null, prev = h[0]?.sets;
   return { ex: it.ex, ...(it.rest ? { rest: it.rest } : {}), ...(it.range ? { range: it.range } : {}), ...(it.note ? { note: it.note } : {}), ...(it.ss != null ? { ss: it.ss } : {}), sets: sets.map((s, j) => { const p = pick(a?.sets[j]) || pick(sameSet(prev, sets, j)) || pick(s); return { kind: s.kind, ...(p ? { plan: { ...p, kind: s.kind } } : {}) }; }) };
+}
+/** Cambia la unidad (de un ejercicio, o la general) y vuelve a proponer el peso de las series que faltan. */
+export function changeUnit(id: string | undefined, u: Unit) {
+  setUnit(id, u); if (live.value) editLive(l => { for (const it of l.items) { if (id && it.ex !== id) continue; const own = l.rid ? routines.value[l.rid]?.items.find(x => x.ex === it.ex)?.sets : undefined, q = withPlan({ ...it, sets: it.sets.map((s, j) => (own?.[j]?.kind === s.kind ? own[j] : s.plan || s)) }); it.sets.forEach((s, j) => { const p = q.sets[j]?.plan; if (!s.ok && s.plan && p) s.plan = p; }); } });
 }
 export function begin(name: string, items: (RoutineItem | LiveItem)[], rid?: string) { const l: Live = { id: uid(), name, start: Date.now(), updated: Date.now(), items: clone(items).map(withPlan), cur: 0, rest: null, ...(rid ? { rid } : {}) }; setLive(l, true); }
 export const beginRoutine = (r: Routine) => begin(r.name, r.items, r.id);
@@ -20,7 +25,7 @@ export const beginAgain = (w: Workout) => begin(w.name, w.items.map(i => ({ ex: 
 /** «C» calentamiento, «F» al fallo, «D» drop set o el número de la serie. */
 export function setTag(sets: SetData[], j: number, long = false): string { const k = sets[j]?.kind; if (k === 'warmup') return long ? 'calentamiento' : 'C'; if (k === 'failure') return long ? 'serie al fallo' : 'F'; if (k === 'drop') return long ? 'drop set' : 'D'; let n = 0; for (let i = 0; i <= j; i++) if (sets[i].kind === 'normal' || sets[i].kind === 'failure') n++; return (long ? 'serie ' : '') + n; }
 /** Valor que se muestra en gris: lo que se anotará si marcas la serie sin escribir nada. */
-export function ghost(it: LiveItem, j: number, f: Field): number | undefined { const s = it.sets[j], p = s.plan?.[f]; if (p != null) return p; for (let i = j - 1; i >= 0; i--) { const q = it.sets[i]; const v = q.kind === s.kind ? q[f] ?? q.plan?.[f] : undefined; if (v != null) return v; } return undefined; }
+export function ghost(it: LiveItem, j: number, f: Field): number | undefined { const s = it.sets[j], p = s.plan?.[f], k = (n: number) => (f === 'kg' ? fit(n, unit(it.ex)) : n); if (p != null) return k(p); for (let i = j - 1; i >= 0; i--) { const q = it.sets[i]; const v = q.kind === s.kind ? q[f] ?? q.plan?.[f] : undefined; if (v != null) return k(v); } return undefined; }
 /** La última vez esta serie se hizo sin peso (solo repeticiones), así que no hay que volver a pedirlo. */
 const bare = (it: LiveItem, j: number): boolean => { const s = it.sets[j]; if (s.plan?.reps == null || s.plan.kg != null) return false; const p = sameSet(index.value.byEx.get(it.ex)?.[0]?.sets, it.sets, j); return s.kind === 'warmup' || (!!p && p.reps != null && p.kg == null); };
 export const missing = (it: LiveItem, j: number): Field | null => { for (const f of NEEDS[ex(it.ex).metric]) if (it.sets[j][f] == null && ghost(it, j, f) == null && !(f === 'kg' && bare(it, j))) return f; return null; };
@@ -53,7 +58,7 @@ export const removeItem = (i: number) => { const c = clone(live.value!); editLiv
 export function replaceItem(i: number, id: string) { editLive(l => { const o = l.items[i], done = o.sets.filter(s => s.ok), last = lastSets(index.value, id), n: RoutineItem = { ex: id, rest: o.rest, range: undefined, ss: o.ss, sets: last ? last.sets.map(s => ({ ...s })) : Array.from({ length: Math.max(1, o.sets.filter(isWork).length - done.length) }, () => ({ kind: 'normal' as const })) }; if (done.length) { o.sets = done; l.items.splice(i + 1, 0, withPlan(n)); } else l.items[i] = withPlan(n); }); }
 export function moveItem(a: number, b: number) { editLive(l => { const [x] = l.items.splice(a, 1); l.items.splice(b, 0, x); if (l.cur === a) l.cur = b; else if (l.cur != null) { if (a < l.cur && b >= l.cur) l.cur--; else if (a > l.cur && b <= l.cur) l.cur++; } l.rest = null; }); }
 /** Agrega series de aproximación antes de la primera serie de trabajo pendiente. */
-export function addWarmup(i: number): number { let n = 0; editLive(l => { const it = l.items[i], e = ex(it.ex), k = it.sets.findIndex(s => s.kind !== 'warmup' && !s.ok); if (k < 0) return; const top = Math.max(0, ...it.sets.map((_, j) => (it.sets[j].kind === 'warmup' ? 0 : it.sets[j].kg ?? ghost(it, j, 'kg') ?? 0))), w = warmup(top, barOf(e, prefs(it.ex), profile.value.bar)); n = w.length; it.sets.splice(k, 0, ...w.map(s => ({ kind: 'warmup' as const, plan: s }))); }); return n; }
+export function addWarmup(i: number): number { let n = 0; editLive(l => { const it = l.items[i], e = ex(it.ex), k = it.sets.findIndex(s => s.kind !== 'warmup' && !s.ok); if (k < 0) return; const top = Math.max(0, ...it.sets.map((_, j) => (it.sets[j].kind === 'warmup' ? 0 : it.sets[j].kg ?? ghost(it, j, 'kg') ?? 0))), { u, bar } = rack(e), w = warmup(toUnit(top, u), bar, u === 'lb' ? 5 : 2.5).map(s => ({ ...s, kg: fromUnit(s.kg!, u) })); n = w.length; it.sets.splice(k, 0, ...w.map(s => ({ kind: 'warmup' as const, plan: s }))); }); return n; }
 
 // ---- cierre ----
 export const totals = (l: Live) => { let ok = 0, all = 0; for (const it of l.items) for (const s of it.sets) if (isWork(s)) { all++; if (s.ok) ok++; } return { ok, all, any: l.items.some(i => i.sets.some(s => s.ok)) }; };
@@ -69,5 +74,9 @@ const remember = (l: Live) => { shape = { id: l.id, items: l.items.map(i => ({ e
 export function differs(w: Workout): boolean { const r = w.rid ? routines.value[w.rid] : null; if (!r || shape?.id !== w.id) return false; const k = (l: { ex: string; ss?: number; sets: SetData[] }[]) => l.map(i => `${i.ex}:${i.sets.filter(isWork).length}`).join('|'); return k(r.items) !== k(shape.items); }
 export function applyToRoutine(w: Workout) { const r = w.rid ? routines.value[w.rid] : null; if (r && shape?.id === w.id) saveRoutine({ ...r, items: clone(shape.items) }); }
 export { removeRoutine };
-export const setText = (e: { metric: string }, s: SetData, fmt: (n: number) => string): string => (e.metric === 'time' ? `${s.secs ?? '–'} s` : e.metric === 'cardio' ? [s.mins != null && `${fmt(s.mins)} min`, s.km != null && `${fmt(s.km)} km`].filter(Boolean).join(', ') || '–' : e.metric === 'body' ? (s.kg ? `+${fmt(s.kg)} × ${s.reps ?? '–'}` : `${s.reps ?? '–'} reps`) : s.kg ? `${fmt(s.kg)} × ${s.reps ?? '–'}` : s.reps != null ? `${s.reps} reps` : '–');
+/** «80 × 8», «12 reps», «30 s». En libras lo dice («45 lb × 10»), salvo en la tabla, que ya lo tiene arriba (`bare`); `full` lo dice siempre. */
+export function setText(e: { id?: string; metric: string }, s: SetData, how?: 'bare' | 'full'): string {
+  if (e.metric === 'time') return `${s.secs ?? '–'} s`; if (e.metric === 'cardio') return [s.mins != null && `${fmtKg(s.mins)} min`, s.km != null && `${fmtKg(s.km)} km`].filter(Boolean).join(', ') || '–';
+  const u = unit(e.id), tail = how === 'full' || (u === 'lb' && how !== 'bare') ? ' ' + u : ''; if (s.kg) return `${e.metric === 'body' ? '+' : ''}${kgNum(s.kg, e.id)}${tail} × ${s.reps ?? '–'}`; return e.metric === 'body' || s.reps != null ? `${s.reps ?? '–'} reps` : '–';
+}
 export type { LiveSet };

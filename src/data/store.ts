@@ -1,10 +1,12 @@
 /** Estado de la app. Todo cambio pasa por aquí: actualiza la pantalla al tiro y guarda en segundo plano. */
 import { batch, computed, signal } from '@preact/signals';
-import { fromCustom, LIBRARY, resolve, soft, type Exercise } from '../core/exercises';
+import { barOf, platesFor } from '../core/coach';
+import { fromCustom, LIBRARY, resolve, soft, usesBar, type Exercise } from '../core/exercises';
 import { cleanLive, isEmpty, makeBackup, toData } from '../core/migrate';
 import { buildIndex, latestWeight } from '../core/stats';
 import { emptyData, type AppData, type GamePrefs, type BodyEntry, type CustomExercise, type ExercisePrefs, type Live, type Profile, type Routine, type Workout } from '../core/types';
-import { dayKey } from '../core/util';
+import { barIn, LB_PLATES, plateKg, showKg, showVol, toUnit, withUnit, type Unit } from '../core/units';
+import { dayKey, fmtKg } from '../core/util';
 import { sweepPhotos } from './photos';
 import { openPersist, type Op, type Persist, type Snapshot, type Store } from './persist';
 
@@ -19,6 +21,19 @@ export const index = computed(() => buildIndex(workouts.value, ex, bodyWeight.va
 export const exercises = computed<Exercise[]>(() => [...LIBRARY, ...Object.values(customs.value).map(fromCustom)]);
 export const routineList = computed(() => Object.values(routines.value).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'es')));
 export const prefs = (id: string): ExercisePrefs => profile.value.ex[id] || {};
+/** Unidad de los pesos: la propia del ejercicio, si tiene; si no, la general. */
+export const unit = (id?: string): Unit => (id ? prefs(id).unit : undefined) || profile.value.unit || 'kg';
+/** «45» y «45 lb», desde un peso guardado en kilos. */
+export const kgNum = (kg: number, id?: string) => showKg(kg, unit(id));
+export const kgText = (kg: number, id?: string) => withUnit(kg, unit(id));
+export const volText = (kg: number) => `${showVol(kg, unit())} ${unit()}`;
+/** Barra y discos del ejercicio, en su unidad. */
+export function rack(e: Exercise): { u: Unit; bar: number; plates: number[] } { const u = unit(e.id); return { u, bar: barIn(barOf(e, prefs(e.id), profile.value.bar), u), plates: u === 'lb' ? profile.value.platesLb || LB_PLATES : profile.value.plates }; }
+/** Discos por lado para un peso en kilos, ya convertidos a su par en kilos para dibujarlos. */
+export function sideOf(e: Exercise, kg?: number | null): number[] | null { const l = sideIn(e, kg); return l.length ? l.map(x => plateKg(x, unit(e.id))) : null; }
+const sideIn = (e: Exercise, kg?: number | null): number[] => { if (!kg || !usesBar(e)) return []; const { u, bar, plates } = rack(e); return platesFor(toUnit(kg, u), bar, plates).side; };
+/** «20 + 5 por lado». */
+export const sideText = (e: Exercise, kg?: number | null) => { const l = sideIn(e, kg); return l.length ? `${l.map(fmtKg).join(' + ')}${unit(e.id) === 'lb' ? ' lb' : ''} por lado` : ''; };
 export const all = (): AppData => ({ routines: routines.value, customs: customs.value, workouts: workouts.value, body: body.value, profile: profile.value, live: live.value });
 
 // ---- guardado ----
@@ -60,6 +75,8 @@ export function removeBody(d: string) { const old = body.value; body.value = old
 export function patchProfile(p: Partial<Profile>) { profile.value = { ...profile.value, ...p }; mark('kv', 'profile'); }
 export const patchGames = (p: Partial<GamePrefs>) => patchProfile({ games: { ...profile.value.games, ...p } });
 export function patchPrefs(id: string, p: Partial<ExercisePrefs>) { const e: any = { ...profile.value.ex[id], ...p }; for (const k in e) if (e[k] == null || e[k] === '' || e[k] === false) delete e[k]; const m = { ...profile.value.ex }; if (Object.keys(e).length) m[id] = e; else delete m[id]; patchProfile({ ex: m }); }
+/** Cambia la unidad de un ejercicio, o la general si no se dice cuál. El salto de peso propio se olvida: 2,5 kg no sirve en libras. */
+export function setUnit(id: string | undefined, u: Unit) { if (!id) { patchProfile({ unit: u === 'kg' ? undefined : u }); return; } patchPrefs(id, { unit: u === (profile.value.unit || 'kg') ? undefined : u, step: undefined }); }
 /** El entreno en curso se guarda además al tiro en una copia espejo: si el teléfono se apaga, no se pierde ni una serie. */
 export function setLive(l: Live | null, now = false) { live.value = l ? { ...l, updated: Date.now() } : null; mirror(); mark('kv', 'live', now ? 20 : 600); }
 export function editLive(f: (l: Live) => void) { if (!live.value) return; const c = structuredClone(live.value); f(c); setLive(c); }

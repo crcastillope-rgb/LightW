@@ -2,12 +2,10 @@
     los últimos segundos preparan la serie que viene y al final todo queda coral. Nunca se pasa del descanso. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { barOf, platesFor } from '../core/coach';
-import { usesBar } from '../core/exercises';
 import { isWork } from '../core/stats';
 import type { GameId, Live, RestLog } from '../core/types';
-import { clock, fmtKg } from '../core/util';
-import { editLive, ex, live, patchGames, prefs, profile } from '../data/store';
+import { clock } from '../core/util';
+import { editLive, ex, live, patchGames, profile, sideOf, sideText } from '../data/store';
 import { ghost, missing, nextSet, setTag, setText } from '../data/session';
 import { hush, wakeAudio } from '../ui/device';
 import { Button, Icon, IconButton, Roll, Segments, Switch, toast } from '../ui/kit';
@@ -26,7 +24,7 @@ export const GAMES: Record<GameId, { name: string; text: string; how: string; un
   ritmo: { name: 'Ritmo', text: 'Levanta cada vez más sin perder el ritmo.', how: 'Mantén el dedo para mover la barra y suelta para volver.', unit: ' kg' },
 };
 type Phase = 'menu' | 'play' | 'gente' | 'ready' | 'go';
-const num = (n: number) => Math.round(n || 0).toLocaleString('es-CL'), perSide = (s: number[]) => s.map(fmtKg).join(' + ');
+const num = (n: number) => Math.round(n || 0).toLocaleString('es-CL');
 /** Con menos que esto no alcanza a pasar nada: se va directo a preparar la serie. */
 export const SHORT = READY + 12;
 /** Discos que sumas al volver a tiempo: un par por descanso, dos si además cumpliste el reto. */
@@ -36,8 +34,8 @@ export const onTime = (l: RestLog[] = []) => l.filter(r => r.late <= GRACE).leng
 /** La serie que viene después del descanso en curso. */
 export function nextOf(l: Live | null): Next | null {
   const r = l?.rest; if (!l || !r) return null; const q = nextSet(l, r.i, r.j); if (!q) return null; const it = l.items[q[0]], e = ex(it.ex), s = it.sets[q[1]], v: any = { kind: s.kind }; for (const f of ['kg', 'reps', 'secs', 'mins', 'km'] as const) v[f] = s[f] ?? ghost(it, q[1], f);
-  const n = it.sets.filter(x => isWork(x) && x.kind !== 'drop').length, bar = barOf(e, prefs(it.ex), profile.value.bar), side = v.kg && usesBar(e) ? platesFor(v.kg, bar, profile.value.plates).side : null;
-  return { ex: e, i: q[0], j: q[1], set: setTag(it.sets, q[1], true) + (s.kind === 'normal' ? ` de ${n}` : ''), text: missing(it, q[1]) ? '' : setText(e, v, x => fmtKg(x)).replace(/^([\d.,]+) ×/, '$1 kg ×'), side: side?.length ? side : null };
+  const n = it.sets.filter(x => isWork(x) && x.kind !== 'drop').length;
+  return { ex: e, i: q[0], j: q[1], set: setTag(it.sets, q[1], true) + (s.kind === 'normal' ? ` de ${n}` : ''), text: missing(it, q[1]) ? '' : setText(e, v, 'full'), side: sideOf(e, v.kg), per: sideText(e, v.kg) };
 }
 /** Barra del día: un par de discos por cada descanso a tiempo, y otro si cumpliste el reto. */
 export function DayBar({ n, add = 0 }: { n: number; add?: number }) { const w = Math.min(20, 104 / Math.max(1, n) - 2), P = (cls: string) => <span class={cls}>{Array.from({ length: n }, (_, i) => <i key={i} class={i >= n - add ? 'new' : ''} style={{ width: w + 'px', animationDelay: 260 + (i - n + add) * 160 + 'ms' }} />)}</span>; return <div class="dbar" aria-hidden="true">{P('l')}<b />{P('r')}</div>; }
@@ -77,7 +75,7 @@ function Rest({ mode = 'juego', wall, onDone }: RestOptions) {
       {game === 'pega' && <div class="jg-hp"><i style={{ '--k': st?.hp ?? 1 }} /><u style={{ '--k': st?.fury || 0 }} /><small>Saco {(st?.bags || 0) + 1}</small><small>Furia</small></div>}
       <div class="jg-po" ref={pops} aria-hidden="true" /><div class="jg-nx"><Pic e={nx.ex} /><span><small>Luego</small><b>{nx.ex.name}</b><em>{nx.text || nx.set}</em></span><button type="button" class="jg-sk" onClick={back}>Ya voy</button></div></>}
     {phase === 'gente' && <div class="jg-w"><header><IconButton icon="down" label="Volver al entreno" onClick={() => close(layer!)} /><div><Roll v={clock(s * 1000)} class="jg-t" /><small>Se cierra solo cuando toque la serie</small></div><button type="button" class="jg-sk" onClick={back}>Ya voy</button><i style={{ transform: `scaleX(${Math.max(0, Math.min(1, left / Math.max(1, R.current.total)))})` }} /></header><div class="jg-wb" data-scroll>{wall?.()}</div></div>}
-    {phase === 'ready' && <div class="jg-r"><h2>Prepárate</h2><strong ref={big as any}>{s}</strong><div class="jg-rf"><Figure e={nx.ex} control={loop} /></div><div class="jg-rn"><b>{nx.ex.name}, {nx.set}</b><p>{nx.text || 'Tú eliges el peso'}</p>{nx.side && <small>{perSide(nx.side)} por lado</small>}</div><i class="jg-fl" /></div>}
+    {phase === 'ready' && <div class="jg-r"><h2>Prepárate</h2><strong ref={big as any}>{s}</strong><div class="jg-rf"><Figure e={nx.ex} control={loop} /></div><div class="jg-rn"><b>{nx.ex.name}, {nx.set}</b><p>{nx.text || 'Tú eliges el peso'}</p>{nx.per && <small>{nx.per}</small>}</div><i class="jg-fl" /></div>}
     {phase === 'go' && <button type="button" class="jg-go" onClick={back} ref={e => { if (e && !e.dataset.in) { e.dataset.in = '1'; play(e, { transform: ['translate3d(0, 100%, 0)', 'none'] }, S.smooth); e.focus({ preventScroll: true }); } }}><small>{left < -1500 ? `Llevas ${Math.floor(-left / 1000)} s de más` : 'Se acabó el descanso'}</small><h1>¡Dale!</h1><span><b>{nx.ex.name}, {nx.set}</b><em>{nx.text || 'Tú eliges'}</em></span><i>Empezar serie</i></button>}
   </div>;
 }

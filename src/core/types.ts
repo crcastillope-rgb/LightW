@@ -1,4 +1,6 @@
 /** Modelo de datos de LightW 2. Todo peso va en kg, toda fecha en milisegundos. */
+import type { Unit } from './units';
+
 export type SetKind = 'normal' | 'warmup' | 'failure' | 'drop';
 /** Qué se registra: peso × repeticiones, peso corporal (con lastre opcional), tiempo o cardio. */
 export type Metric = 'weight' | 'body' | 'time' | 'cardio';
@@ -20,13 +22,13 @@ export interface Live { id: string; name: string; rid?: string; start: number; u
 
 export interface CustomExercise { id: string; name: string; group: string; metric: Metric; gear?: string; muscles: string[]; like?: string; note?: string }
 export interface BodyEntry { d: string; kg?: number; fat?: number; muscle?: number; waist?: number; chest?: number; arm?: number; thigh?: number; hip?: number }
-/** Ajustes propios de cada ejercicio que se mantienen entre entrenos. */
-export interface ExercisePrefs { note?: string; bar?: number; step?: number; fav?: boolean; rest?: number }
+/** Ajustes propios de cada ejercicio que se mantienen entre entrenos. `unit`: solo si se escribe en otra unidad que la general. */
+export interface ExercisePrefs { note?: string; bar?: number; step?: number; fav?: boolean; rest?: number; unit?: Unit }
 /** Un peso, unas repeticiones o un tiempo que quieres alcanzar en un ejercicio. */
 export interface Goal { id: string; ex: string; kg?: number; reps?: number; secs?: number; created: number }
 /** Juegos del descanso: encendidos, si se abren solos, el último y tus récords. */
 export interface GamePrefs { on: boolean; auto: boolean; sound: boolean; last?: GameId; best: Partial<Record<GameId, number>>; seen: GameId[] }
-export interface Profile { rest: number; goal: number; sound: boolean; haptics: boolean; notify: boolean; awake: boolean; coach: boolean; rir: boolean; motion: 'auto' | 'less'; bar: number; plates: number[]; backup?: number; ex: Record<string, ExercisePrefs>; imported?: string; seen?: string; name?: string; goals?: Goal[]; games: GamePrefs }
+export interface Profile { rest: number; goal: number; sound: boolean; haptics: boolean; notify: boolean; awake: boolean; coach: boolean; rir: boolean; motion: 'auto' | 'less'; bar: number; plates: number[]; /** en qué se escriben y se muestran los pesos; se guardan siempre en kg */ unit?: Unit; /** discos en libras que hay en el gimnasio */ platesLb?: number[]; backup?: number; ex: Record<string, ExercisePrefs>; imported?: string; seen?: string; name?: string; goals?: Goal[]; games: GamePrefs }
 
 export interface AppData { routines: Record<string, Routine>; customs: Record<string, CustomExercise>; workouts: Record<string, Workout>; body: BodyEntry[]; profile: Profile; live: Live | null }
 export const DEFAULT_GAMES: GamePrefs = { on: true, auto: false, sound: true, best: {}, seen: [] };

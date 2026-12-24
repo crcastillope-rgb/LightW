@@ -6,7 +6,7 @@ import { gradeOf, gradeText, gradeWord } from '../core/grade';
 import { between, isWork, muscleSets } from '../core/stats';
 import type { Routine } from '../core/types';
 import { addDays, ago, cap, DAY, DAYS, DAYS3, dayKey, duration, HOUR, joinY, MONTHS, plural, startOfWeek, weekday } from '../core/util';
-import { bodyWeight, ex, index, isSoft, live, place, prefs, profile, routineList, workouts } from '../data/store';
+import { bodyWeight, ex, index, isSoft, live, place, prefs, profile, routineList, unit, workouts } from '../data/store';
 import { BodyMap, heat } from '../ui/bodymap';
 import { updateReady, applyUpdate } from '../ui/device';
 import { Button, cx, fit, Icon, IconButton, menu, nice, Section, today } from '../ui/kit';
@@ -56,7 +56,7 @@ function RestCard({ now }: { now: number }) {
 }
 /** Las metas del día: solo lo que hoy cambia respecto de la última vez. */
 function Targets({ r }: { r: Routine }) {
-  const l = useMemo(() => (profile.value.coach ? r.items.map(i => ({ e: ex(i.ex), a: advise(ex(i.ex), index.value.byEx.get(i.ex) || [], i.sets, i.range, prefs(i.ex)) })).filter(x => x.a.move === 'up' || x.a.move === 'rep' || x.a.move === 'back').sort((a, b) => (a.a.move === 'up' ? 0 : 1) - (b.a.move === 'up' ? 0 : 1)).slice(0, 3) : []), [r, index.value, profile.value]); if (!l.length) return null;
+  const l = useMemo(() => (profile.value.coach ? r.items.map(i => ({ e: ex(i.ex), a: advise(ex(i.ex), index.value.byEx.get(i.ex) || [], i.sets, i.range, prefs(i.ex), undefined, unit(i.ex)) })).filter(x => x.a.move === 'up' || x.a.move === 'rep' || x.a.move === 'back').sort((a, b) => (a.a.move === 'up' ? 0 : 1) - (b.a.move === 'up' ? 0 : 1)).slice(0, 3) : []), [r, index.value, profile.value]); if (!l.length) return null;
   return <Section title="Para superar hoy"><div class="tg">{l.map(({ e, a }) => <button type="button" class={cx('tg-i', 'mv-' + a.move)} data-card onClick={q => openExercise(e.id, q.currentTarget)}><Pic e={e} /><span><small>{e.name}</small><b>{a.title}</b></span></button>)}</div></Section>;
 }
 function WeekMuscles({ now }: { now: number }) {

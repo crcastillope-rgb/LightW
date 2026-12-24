@@ -7,7 +7,7 @@ import { programRoutines, PROGRAMS, type Program } from '../core/programs';
 import { isWork, lastSets, muscleSets } from '../core/stats';
 import type { Routine, RoutineItem, Workout } from '../core/types';
 import { ago, cap, clone, DAY1, DAYS, duration, fmtKg, HOUR, joinY, median, plural, uid } from '../core/util';
-import { ex, index, isSoft, nextOrder, prefs, profile, removeRoutine, routineList, routines, saveRoutine } from '../data/store';
+import { ex, index, isSoft, nextOrder, prefs, profile, removeRoutine, routineList, routines, saveRoutine, unit } from '../data/store';
 import { freshSets, setText } from '../data/session';
 import { BodyMap, HEAT, heat } from '../ui/bodymap';
 import { closePad, Keypad, pad } from '../ui/keypad';
@@ -59,8 +59,8 @@ function RoutinePage({ id }: { id: string }) {
     {r.note && <p class="note">{r.note}</p>}{r.items.length ? <div class="rp-l">{r.items.map((it, i) => <Item it={it} ss={it.ss != null ? (r.items[i - 1]?.ss === it.ss ? 'b' : 'a') : ''} />)}</div> : <Empty title="Esta rutina está vacía" text="Agrega ejercicios para poder empezar."><Button kind="main" icon="plus" onClick={() => editRoutine(id)}>Agregar ejercicios</Button></Empty>}</div>{r.items.length > 0 && <div class="bar on"><Button kind="main" big wide icon="play" onClick={e => startRoutine(id, e.currentTarget)}>Empezar</Button></div>}</>;
 }
 function Item({ it, ss }: { it: RoutineItem; ss: string }) {
-  const e = ex(it.ex), h = index.value.byEx.get(it.ex) || [], a = profile.value.coach ? advise(e, h, it.sets, it.range, prefs(it.ex)) : null, p = lastSets(index.value, it.ex)?.best, n = it.sets.filter(isWork).length, w = it.sets.length - n, plan = it.sets.find(isWork);
-  return <button type="button" class={cx('xr', ss && 'ss-' + ss)} data-card onClick={q => openExercise(it.ex, q.currentTarget)}><Pic e={e} /><span class="xr-t"><b>{e.name}</b><small>{plural(n, 'serie', 'series')}{it.range ? ` de ${it.range}` : ''}{e.side && ' por lado'}{w ? ` y ${w} de calentamiento` : ''}</small></span><em class={a?.move === 'up' ? 'up' : ''}>{a && a.move !== 'new' && a.sets.some(s => s?.kg) ? (() => { const s = [...a.sets].reverse().find(s => s && isWork(s) && s.move !== 'same') || a.sets[a.sets.length - 1]; return s ? setText(e, s, fmtKg) : ''; })() : p ? setText(e, p, fmtKg) : plan ? setText(e, plan, fmtKg) : ''}</em></button>;
+  const e = ex(it.ex), h = index.value.byEx.get(it.ex) || [], a = profile.value.coach ? advise(e, h, it.sets, it.range, prefs(it.ex), undefined, unit(it.ex)) : null, p = lastSets(index.value, it.ex)?.best, n = it.sets.filter(isWork).length, w = it.sets.length - n, plan = it.sets.find(isWork);
+  return <button type="button" class={cx('xr', ss && 'ss-' + ss)} data-card onClick={q => openExercise(it.ex, q.currentTarget)}><Pic e={e} /><span class="xr-t"><b>{e.name}</b><small>{plural(n, 'serie', 'series')}{it.range ? ` de ${it.range}` : ''}{e.side && ' por lado'}{w ? ` y ${w} de calentamiento` : ''}</small></span><em class={a?.move === 'up' ? 'up' : ''}>{a && a.move !== 'new' && a.sets.some(s => s?.kg) ? (() => { const s = [...a.sets].reverse().find(s => s && isWork(s) && s.move !== 'same') || a.sets[a.sets.length - 1]; return s ? setText(e, s) : ''; })() : p ? setText(e, p) : plan ? setText(e, plan) : ''}</em></button>;
 }
 async function pickFolder(cur?: string): Promise<string | null> { const all = [...new Set(routineList.value.map(r => r.folder).filter(Boolean))] as string[], v = await menu('Carpeta', [...all.map(f => ({ value: 'f:' + f, label: f, icon: 'folder', on: f === cur })), { value: 'f:', label: 'Sin carpeta', icon: 'x', on: !cur }, { value: 'new', label: 'Carpeta nueva', icon: 'plus' }]); if (v === 'new') { const n = await prompt('Carpeta nueva', '', { label: 'Nombre', placeholder: 'Ej.: Volumen' }); return n?.trim() || null; } return v == null ? null : v.slice(2); }
 
