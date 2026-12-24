@@ -31,7 +31,7 @@ function lever(u: number, o: { pv: V; from: V; to: number; grip: V; arm: V; seat
   return { P: { ...P0, hw, g: neutral(T, 0), ed: two(s => [o.pole[0], o.pole[1], s * o.pole[2]]) }, G };
 }
 /** Boca abajo en un banco inclinado `a` grados: el pecho no se despega. */
-function prop(a: number, y: number, s: number[][]): { P: Pose; u: V; n: V; pel: V } { const uu: V = [cos(a), sin(a), 0], n: V = [-sin(a), cos(a), 0], pel: V = [0, y, 0]; return { u: uu, n, pel, P: pose({ p: pel, r: [0, 90 - a, 0], c: [0, -4, 0], h: [0, -14, 0], s }) }; }
+export function prop(a: number, y: number, s: number[][]): { P: Pose; u: V; n: V; pel: V } { const uu: V = [cos(a), sin(a), 0], n: V = [-sin(a), cos(a), 0], pel: V = [0, y, 0]; return { u: uu, n, pel, P: pose({ p: pel, r: [0, 90 - a, 0], c: [0, -4, 0], h: [0, -14, 0], s }) }; }
 
 export const ESPALDA: Record<string, Rig> = {
   pullup: { cam: [214, 80], at: u => ({ P: pull(u), G: frame() }) },

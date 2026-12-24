@@ -9,7 +9,7 @@ export function reclined(a: number, o: Partial<Pose> = {}, y = 45): { P: Pose; G
   const u: V = [-cos(a), sin(a), 0], n: V = [sin(a), cos(a), 0], hip: V = [0, y, 0], p = add(add(hip, n, 10.3), u, 3.2); return { u, n, G: incline(hip, a), P: pose({ p, r: [0, a - 90 + 3, 0], c: [0, -6, 0], h: [0, 8, 0], fw: two(s => [47, ANKLE, s * 25]), td: two(s => flatFoot(16, s)), kd: two(s => [0.6, 1, s * 0.3]), ...o }) };
 }
 /** Soportes del banco para la barra. */
-const rack = (x: number, y: number): Part[] => two(s => [tube([x, 0, s * 44], [x, y + 3, s * 44], 6), tube([x - 26, 2.6, s * 44], [x + 22, 2.6, s * 44], 5.2), box([x + 5.5, y - 7.5, s * 44], [9, 2.4, 5], 'iron'), box([x + 9.4, y - 4.5, s * 44], [1.8, 6, 5], 'iron')]).flat().concat(tube([x - 12, 2.6, -44], [x - 12, 2.6, 44], 5.2));
+export const rack = (x: number, y: number): Part[] => two(s => [tube([x, 0, s * 44], [x, y + 3, s * 44], 6), tube([x - 26, 2.6, s * 44], [x + 22, 2.6, s * 44], 5.2), box([x + 5.5, y - 7.5, s * 44], [9, 2.4, 5], 'iron'), box([x + 9.4, y - 4.5, s * 44], [1.8, 6, 5], 'iron')]).flat().concat(tube([x - 12, 2.6, -44], [x - 12, 2.6, 44], 5.2));
 
 /** Press con barra: del pecho a los brazos estirados, con la barra que vuelve un poco hacia los hombros. */
 function press(P: Pose, e: Env, u: number, touch: V, g: number, back = 0, ed: V = [0.42, -1, 0.72]): { P: Pose; c: V } {
