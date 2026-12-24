@@ -2,10 +2,11 @@
 // a = c: indicación de cada fase, d: segundos, hold: pausas (al partir y al llegar), dn: la primera fase baja el peso,
 //     seq: más de dos fases seguidas, cyc: ciclo continuo, kp: momento de la foto fija (0 a 1).
 import { MOB, MOB_ROLES } from './mobility';
+import { MORE, MORE_ROLES } from './more';
 
 /* ---- biblioteca ---- */
-const MUS={pecho:'Pecho',espalda:'Dorsales',trapecio:'Trapecio',lumbar:'Zona lumbar',hombro:'Hombros',biceps:'Bíceps',triceps:'Tríceps',antebrazo:'Antebrazos',abdomen:'Abdomen',cuadriceps:'Cuádriceps',femoral:'Femorales',gluteo:'Glúteos',pantorrilla:'Pantorrillas',aductor:'Aductores',abductor:'Abductores'};
-const GRP={pecho:'Pecho',espalda:'Espalda',hombros:'Hombros',brazos:'Brazos',piernas:'Piernas',core:'Core',movilidad:'Movilidad',cardio:'Cardio',otro:'Otros'};
+const MUS={pecho:'Pecho',espalda:'Dorsales',trapecio:'Trapecio',cuello:'Cuello',lumbar:'Zona lumbar',hombro:'Hombros',biceps:'Bíceps',triceps:'Tríceps',antebrazo:'Antebrazos',abdomen:'Abdomen',cuadriceps:'Cuádriceps',femoral:'Femorales',gluteo:'Glúteos',pantorrilla:'Pantorrillas',aductor:'Aductores',abductor:'Abductores'};
+const GRP={pecho:'Pecho',espalda:'Espalda',hombros:'Hombros',brazos:'Brazos',piernas:'Piernas',core:'Core',cuello:'Cuello',movilidad:'Movilidad',cardio:'Cardio',otro:'Otros'};
 const EX=[
 {id:'bench',n:'Press de banca con barra',g:'pecho',q:'Barra',m:['pecho'],m2:['triceps','hombro'],
  al:['press de banca (barra)','bench press (barbell)','bench press','barbell bench press','press de banca (barra)','press de banca','press banca','press plano'],
@@ -396,6 +397,6 @@ const ROLES3={
  run:{m:['cuadriceps','gemelos','soleo'],m2:['gluteo_mayor','femoral'],m3:['abdomen','gluteo_medio']},
  stair:{m:['cuadriceps','gluteo_mayor'],m2:['gemelos','soleo','femoral'],m3:['abdomen','gluteo_medio']},
  boxing:{m:['delt_ant'],m2:['triceps','pecho_sup','serrato','oblicuos'],m3:['abdomen','gemelos']}};
-EX.push(...MOB); Object.assign(ROLES3, MOB_ROLES);
+EX.push(...MORE, ...MOB); Object.assign(ROLES3, MORE_ROLES, MOB_ROLES);
 for (const e of EX) if (ROLES3[e.id]) e.r3 = ROLES3[e.id];
 export { EX, MUS, GRP };

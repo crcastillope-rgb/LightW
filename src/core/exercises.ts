@@ -16,7 +16,7 @@ export const ZONES: Record<string, string> = MUS;
 export const MUSCLE_NAMES: Record<string, string> = {
   pecho_sup: 'Pecho superior', pecho_med: 'Pecho medio', serrato: 'Serrato', recto_abd: 'Recto abdominal', oblicuos: 'Oblicuos', dorsal: 'Dorsales', espalda_media: 'Espalda media', trap_sup: 'Trapecio superior', trap_med: 'Trapecio medio', trap_inf: 'Trapecio inferior', lumbar: 'Lumbares',
   gluteo_mayor: 'Glúteo mayor', gluteo_medio: 'Glúteo medio', tfl: 'Tensor de la fascia lata', delt_ant: 'Hombro anterior', delt_lat: 'Hombro lateral', delt_post: 'Hombro posterior', braquial: 'Braquial', tri_larga: 'Tríceps, cabeza larga', tri_lat: 'Tríceps, cabeza lateral', braquiorradial: 'Braquiorradial',
-  flexores: 'Flexores del antebrazo', extensores: 'Extensores del antebrazo', recto_fem: 'Recto femoral', vasto_ext: 'Cuádriceps externo', vasto_int: 'Cuádriceps interno', aductores: 'Aductores', isquio_lat: 'Isquiotibial externo', isquio_med: 'Isquiotibial interno', gemelos: 'Gemelos', soleo: 'Sóleo', tibial: 'Tibial anterior',
+  flexores: 'Flexores del antebrazo', extensores: 'Extensores del antebrazo', recto_fem: 'Recto femoral', vasto_ext: 'Cuádriceps externo', vasto_int: 'Cuádriceps interno', aductores: 'Aductores', isquio_lat: 'Isquiotibial externo', isquio_med: 'Isquiotibial interno', gemelos: 'Gemelos', soleo: 'Sóleo', tibial: 'Tibial anterior', cuello_ant: 'Esternocleidomastoideo', cuello_post: 'Extensores del cuello',
 };
 export const muscleName = (k: string) => MUSCLE_NAMES[k] || ZONES[k] || k;
 export const zoneOf = (k: string) => GROUP[k] || k;
