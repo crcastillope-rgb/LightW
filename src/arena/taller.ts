@@ -37,7 +37,7 @@ export class Taller {
   show(all: Skin[]) {
     const S = this.st.scene; if (all.length !== this.guys.length) { this.guys.forEach(g => S.remove(g.B.root)); this.guys = all.map((k, i) => { const B = new Body(this.A, { skin: k, maps: this.mode === 'podio' ? 1024 : 2048 }); B.paint({ m: ['cuadriceps', 'pecho', 'delt_ant', 'biceps'], m2: ['gluteo_mayor', 'delt_lat', 'dorsal', 'gemelos'], m3: ['abdomen', 'oblicuos'] }); S.add(B.root); return { B, w: 0, n: i, gest: this.mode === 'podio' && i === 0 ? 1 : -1, gt: 0, mood: 0 }; }); this.floor(); } else all.forEach((k, i) => this.guys[i].B.dress(k)); this.guys.forEach((g, i) => this.place(g, i));
   }
-  private spots(): [number, number, number][] { return this.mode === 'podio' ? [[0, 46, 0], [-94, 28, 14], [94, 15, 14]] : [[0, 7, 0]]; }
+  private spots(): [number, number, number][] { return this.mode !== 'podio' ? [[0, 7, 0]] : this.guys.length === 2 ? [[53, 46, 0], [-53, 28, 14]] : [[0, 46, 0], [-94, 28, 14], [94, 15, 14]]; }
   private place(g: Guy, i: number) { const [x, y, z] = this.spots()[i]; g.B.root.position.set(z, y, -x); g.B.root.rotation.y = this.mode === 'podio' ? (x / 94) * 0.24 : 0; }
   /** El piso son discos: uno para el vestidor y una torre por puesto en el podio. */
   private floor() {

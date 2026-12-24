@@ -1,6 +1,6 @@
 # Servidor de la comunidad
 
-LightW funciona completa sin esto. Solo la pestaña Comunidad necesita un servidor, y aparece cuando existe `servidor/publico.json`.
+LightW funciona completa sin esto. Solo el muro y los perfiles necesitan un servidor, y aparecen cuando existe `servidor/publico.json`. Sin él, la pestaña se llama «Ranking» y los amigos se suman con un enlace; con él, el ranking junta a los del enlace y a los de la comunidad.
 
 ## Cómo se enciende (una sola vez, con permiso del dueño)
 1. Crear un proyecto gratis en Supabase, en la cuenta del dueño.
@@ -14,6 +14,7 @@ LightW funciona completa sin esto. Solo la pestaña Comunidad necesita un servid
 - Nadie lee ni escribe tablas directamente. Todo pasa por las funciones `lw_…`, que revisan quién eres y qué puedes ver. Una función nueva lleva `security definer`, `set search_path = ''` y su permiso explícito.
 - Las cuentas parten cerradas y se entra con invitación. No se pide correo ni teléfono.
 - Lo que no se publica no sale del teléfono. Borrar la cuenta borra también sus publicaciones y fotos.
+- De la semana se guardan solo números dentro de un rango (puntos, días, descansos a tiempo, misiones, marcas, racha y récords de los juegos) y el código de la skin. `lw.semana` descarta todo lo demás.
 - Cada cambio lleva su prueba en `tests/social.test.mjs` (Postgres de verdad, dentro de la prueba) o en `tests/comunidad.test.mjs` (dos celulares simulados).
 
 ## Límites del plan gratis (revisados en diciembre de 2026)

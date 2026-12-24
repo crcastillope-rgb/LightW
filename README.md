@@ -8,14 +8,19 @@ Mi registro de gimnasio. Se usa como app en el teléfono, funciona sin internet 
 - **Hoy:** qué toca, qué peso intentar en cada ejercicio y cómo va la semana.
 - **Entrenar:** un botón grande marca la serie que sigue; teclado propio con discos por lado, descanso con aviso, superseries, calentamiento y cronómetro para lo que se aguanta.
 - **Descansar:** tres juegos que duran lo mismo que tu descanso y te devuelven a tu serie a tiempo.
+- **Tu semana:** puntos por cumplir tu propia meta, volver a tiempo y tres misiones que cambian cada lunes.
+- **Tu personaje:** un generador de skins para los juegos y una pieza a elección por cada día entrenado.
+- **Ranking con amigos:** cada uno manda su semana con un enlace. No hacen falta cuentas.
+- **Antes y después:** una foto al llegar y otra al salir, guardadas solo en el teléfono.
 - **Rutinas:** semana de lunes a domingo, carpetas, planes listos y cuántas series recibe cada músculo.
 - **Progreso:** récords, curvas de fuerza, calendario, peso y medidas.
 - **Comida:** anota lo que comes tal como lo dirías y compara calorías y proteína con lo que entrenas ese día.
 - **Objetivos:** un peso, unas repeticiones o un tiempo por alcanzar.
 - **Espalda y postura:** siete ejercicios de movilidad, una rutina de 20 minutos y qué dicen los estudios, con sus fuentes.
-- **Comunidad:** muro, perfiles y ranking con la gente que invites. Aparece cuando se conecta el servidor (`servidor/LEEME.md`).
-- **Ejercicios:** 73 con maniquí 3D, técnica, errores comunes y alternativas si la máquina está ocupada. También se buscan tocando el músculo.
-- Trae el historial de Hevy o Strong, hace copias automáticas y arma imágenes para compartir con seis plantillas y cinco stickers.
+- **Comunidad:** muro y perfiles con la gente que invites. Aparece cuando se conecta el servidor (`servidor/LEEME.md`).
+- **Ejercicios:** 74 con maniquí 3D que se mueve como corresponde, técnica, errores comunes y alternativas si la máquina está ocupada. También se buscan tocando el músculo.
+- Trabaja en kilos o en libras, en general o por ejercicio.
+- Trae el historial de Hevy o Strong, hace copias automáticas y arma imágenes para compartir.
 
 ## Dónde quedan los datos
 En el teléfono. Este repositorio es público y no tiene ningún dato personal. Para cambiar de teléfono: Ajustes → Guardar un respaldo, y en el nuevo, Restaurar un respaldo.
