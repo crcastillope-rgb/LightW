@@ -17,8 +17,9 @@ Mi registro de gimnasio. Se usa como app en el teléfono, funciona sin internet 
 - **Comida:** anota lo que comes tal como lo dirías y compara calorías y proteína con lo que entrenas ese día.
 - **Objetivos:** un peso, unas repeticiones o un tiempo por alcanzar.
 - **Espalda y postura:** siete ejercicios de movilidad, una rutina de 20 minutos y qué dicen los estudios, con sus fuentes.
+- **Cuello:** cinco ejercicios y una guía corta para partir con cuidado, con sus fuentes.
 - **Comunidad:** muro y perfiles con la gente que invites. Aparece cuando se conecta el servidor (`servidor/LEEME.md`).
-- **Ejercicios:** 74 con maniquí 3D que se mueve como corresponde, técnica, errores comunes y alternativas si la máquina está ocupada. También se buscan tocando el músculo.
+- **Ejercicios:** 151 con maniquí 3D que se mueve como corresponde, técnica, errores comunes y alternativas si la máquina está ocupada. También se buscan tocando el músculo.
 - Trabaja en kilos o en libras, en general o por ejercicio.
 - Trae el historial de Hevy o Strong, hace copias automáticas y arma imágenes para compartir.
 

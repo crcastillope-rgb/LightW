@@ -15,7 +15,7 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 | `src/data/` | `persist.ts` (IndexedDB en el teléfono, cuenta de Claude en el artefacto), `store.ts` (estado con señales, guardado, copias, deshacer), `session.ts` (entreno en curso), `persona.ts` (personaje, semana y ranking) |
 | `src/ui/` | Piezas: `nav.tsx` (pestañas, páginas, hojas y botón atrás), `motion.ts` (resortes y transiciones), `kit.tsx`, `keypad.tsx`, `sets.tsx`, `charts.tsx`, `bodymap.tsx`, `pic.tsx` (fotos y visor 3D), `device.ts` (descanso, avisos, instalar, archivos) |
 | `src/screens/` | Hoy, Rutinas, Entrenar (`logger`), Progreso, Ejercicios, Resumen, Compartir, Ajustes, vestidor (`skins`), antes y después (`duo`), semana y ranking (`liga`) |
-| `src/engine/` | Maniquí 3D: `library.js` y `mobility.js` (74 ejercicios: textos, músculos y tiempos), `rigs/` (el movimiento de cada uno), `solve.ts` (articulaciones, agarres y equilibrio en números), `gear.ts` (barras, discos y máquinas), `poser.ts` (de los números a los huesos), `figure.ts` (el visor con three.js) |
+| `src/engine/` | Maniquí 3D: `library.js`, `more.js` y `mobility.js` (151 ejercicios: textos, músculos y tiempos), `rigs/` (el movimiento de cada uno), `solve.ts` (articulaciones, agarres y equilibrio en números), `gear.ts` (barras, discos y máquinas), `poser.ts` (de los números a los huesos), `figure.ts` (el visor con three.js) |
 | `src/arena/` | Los juegos en 3D: `moves.ts` (cómo corre, salta y se tropieza), `wear.ts` (ropa y guata), `props.ts` (lo que va en la cabeza y la espalda), `taller.ts` (vestidor y podio) |
 | `src/styles.css` | Todo el diseño. Los colores y medidas están en `:root` |
 | `public/` | Maniquí, letra e imágenes. `web/`: página, service worker, manifest e íconos |
@@ -39,7 +39,7 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 - **Derechos de autor.** No copies imágenes, videos ni textos de Hevy, MuscleWiki, Muscle & Motion ni ExRx. El botón de video solo abre una búsqueda en YouTube. ExRx prohíbe herramientas automáticas: no lo visites. El maniquí es CC BY-SA: mantén el crédito (`CREDITOS.md` y Ajustes → Créditos).
 - **Todo menos la comunidad funciona sin servidor.** La app no pide nada a otros sitios (la letra y three.js van incluidos). Sin `servidor/publico.json` no hay muro ni cuentas: la pestaña se llama «Ranking» y los amigos se suman con un enlace. Crear o cambiar algo en la cuenta de Supabase del dueño, o sumar otro servicio, necesita su visto bueno.
 - **Lo que no se publica no sale del teléfono.** Ni entrenos, ni fotos, ni peso corporal. El enlace del ranking lleva solo nombre, puntos, de dónde salen y la skin (`packCard`): no le agregues pesos ni medidas. Publicar es siempre un toque de la persona, y ve antes lo que va a salir.
-- **Información de salud.** Cada dato de `core/espalda.ts` tiene una fuente: si cambias uno, vuelve a leerla. La app no diagnostica ni promete corregir nada. Las señales de urgencia van primero y no se acortan.
+- **Información de salud.** Cada dato de `core/espalda.ts` y `core/cuello.ts` tiene una fuente: si cambias uno, vuelve a leerla. La app no diagnostica ni promete corregir nada. Las señales de urgencia van primero y no se acortan.
 
 ## Diseño
 - **Lo que se toca tiene canto; lo que informa es plano.** Botones, celdas y chips llevan borde grueso abajo (`--e`, `--be`) y se hunden al presionar. No pongas bordes ni sombras a cosas que no se tocan.
@@ -60,11 +60,18 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 - `src/styles.css` ahora junta varias hojas: `base.css` (colores y medidas en `:root`), `games/games.css`, `compartir.css`, `comunidad.css`, `espalda.css` y `skins.css`.
 
 ## Lo que llegó con la versión 4
-- **Los movimientos se calculan, no se dibujan.** Cada ejercicio tiene en `engine/rigs/` una función que entrega la pose y los fierros para cada momento. `tests/fisica.test.ts` revisa los 74: pies y apoyos que no se mueven, articulaciones dentro de su rango, peso del cuerpo sobre el apoyo, manos en el agarre, discos que no atraviesan a nadie y nada de saltos entre un cuadro y otro. `tests/juegos.test.ts` hace lo mismo con la carrera, el salto, la barrida y el tropiezo. Si agregas o cambias un movimiento, tiene que pasar esas pruebas y después míralo.
+- **Los movimientos se calculan, no se dibujan.** Cada ejercicio tiene en `engine/rigs/` una función que entrega la pose y los fierros para cada momento. `tests/fisica.test.ts` los revisa todos: pies y apoyos que no se mueven, articulaciones dentro de su rango, peso del cuerpo sobre el apoyo, manos en el agarre, discos que no atraviesan a nadie y nada de saltos entre un cuadro y otro. `tests/juegos.test.ts` hace lo mismo con la carrera, el salto, la barrida y el tropiezo. Si agregas o cambias un movimiento, tiene que pasar esas pruebas y después míralo.
 - **Motivar sin castigar** (`core/motiva.ts`). Los puntos salen de la meta propia y pasarse no suma; faltar no quita nada; los premios se eligen entre tres a la vista, sin sorteos; nada se compra. Todo se calcula desde los entrenos guardados: no guardes contadores aparte. No premies entrenar de más, comer menos ni bajar de peso.
 - **Skins** (`core/skins.ts`). Solo diseños propios: ni marcas, ni equipos, ni personajes. Las listas de piezas y colores crecen por el final, porque el código `LW-…` guarda la posición. La guata de Corre es una consecuencia del choque, sin textos que se burlen.
 - **Kilos y libras** (`core/units.ts`). Se guarda siempre en kilos. Para mostrar o escribir un peso usa las ayudas de `data/store.ts` (`kgText`, `volText`, `unit`), nunca «kg» escrito a mano.
 - **Antes y después** (`screens/duo.tsx`). Fotos en `pre` y `post` del entreno, guardadas solo en el teléfono. No se publican solas: la persona elige cuál. El nombre es propio; no uses el de otra app.
+
+## Lo que llegó con la versión 4.1
+- **77 ejercicios más** (`engine/more.js`), con su movimiento en el archivo de su grupo dentro de `engine/rigs/`. Para sumar otro: escribe la función en `rigs/`, agrega textos y músculos en `more.js`, míralo con `node tools/render/revisa.mjs salida.jpg id`, revisa los números con `node tools/render/fisica.mjs id` y saca su foto (`shots.mjs ex id` y `assets.py … --solo`).
+- Un nombre o alias vale para un solo ejercicio: si le das casa propia a uno que estaba como alias de otro, sácalo del otro. Hay una prueba que avisa los repetidos.
+- **Cuello** es zona y grupo nuevos. Se pintó en la textura del maniquí con `tools/body/neck.py`. No se suma a las listas de «te falta trabajar»: es optativo y hay gente que no debe hacerlo. Los pesos suben de a 1,25 kg.
+- `screens/cuello.tsx` y `core/cuello.ts`: cuándo no entrenarlo, cómo partir y qué se sabe.
+- Piezas nuevas en `gear.ts`: `kb` (pesa rusa). Reutilizables: `smith`, `pressArm`, `cup`, `rack` y `reclined` (pecho), `prop` y `hang` (espalda), `chair` y `sit` (hombros), `sled` (piernas), `knees` y `temples` (core), `walking` (cardio).
 
 ## Comida (versión 3.1)
 - `src/screens/food.tsx` conecta el registro de ingesta con LightW: tarjeta en Hoy, página «Comida» y respaldo. Todo lo propio de LightW va ahí.

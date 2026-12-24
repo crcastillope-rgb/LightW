@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { advise, barOf, insights, parseRange, platesFor, stepOf, warmup } from '../src/core/coach';
-import { BY_ID, LIBRARY, resolve, search, similar } from '../src/core/exercises';
+import { ALIAS, BY_ID, increment, LIBRARY, resolve, search, similar, usesBar } from '../src/core/exercises';
 import { goalText } from '../src/core/goals';
 import { gradeOf } from '../src/core/grade';
 import { fixText, importRows, parseCSV, parseDate } from '../src/core/importers';
@@ -12,7 +12,7 @@ import { PROGRAMS, programRoutines } from '../src/core/programs';
 import { buildIndex, e1rm, lastSets, muscleSets, sameSet, streak, volumeOf, weeks } from '../src/core/stats';
 import { emptyData, type SetData, type Workout } from '../src/core/types';
 import { barIn, fit, fromUnit, LB_PLATES, plateKg, toUnit, withUnit } from '../src/core/units';
-import { addDays, ago, clock, dayKey, duration, joinY, startOfWeek, weekday } from '../src/core/util';
+import { addDays, ago, clock, dayKey, duration, joinY, norm, startOfWeek, weekday } from '../src/core/util';
 
 const r = (id: string) => resolve(id, {}), T0 = new Date(2026, 5, 1, 19).getTime();
 const S = (kg: number, reps: number, kind: SetData['kind'] = 'normal'): SetData => ({ kind, kg, reps });
@@ -74,8 +74,20 @@ test('importa el archivo de ejemplo de Hevy', () => {
   assert.equal(fixText('MÃ¡quina'), 'Máquina'); assert.equal(dayKey(parseDate('10 dic 2026, 20:24')), '2026-12-10'); assert.equal(dayKey(parseDate('2026-12-10 20:24')), '2026-12-10');
 });
 test('biblioteca, búsqueda, alternativas y planes', () => {
-  assert.equal(LIBRARY.length, 74); for (const e of LIBRARY) { assert.ok(e.anim && e.main.length && e.steps.length, e.id); } assert.equal(search(LIBRARY, 'press banca')[0].group, 'pecho'); assert.equal(search(LIBRARY, 'sentadilla')[0].id, 'squat'); assert.ok(search(LIBRARY, 'biceps polea').some(e => e.id === 'cable_curl'));
+  assert.equal(LIBRARY.length, 151); for (const e of LIBRARY) { assert.ok(e.anim && e.main.length && e.steps.length, e.id); } assert.equal(search(LIBRARY, 'press banca')[0].group, 'pecho'); assert.equal(search(LIBRARY, 'sentadilla')[0].id, 'squat'); assert.ok(search(LIBRARY, 'biceps polea').some(e => e.id === 'cable_curl'));
   assert.ok(similar(BY_ID.get('bench')!, LIBRARY).some(e => e.id === 'db_bench')); assert.ok(!similar(BY_ID.get('bench')!, LIBRARY).some(e => e.id === 'squat')); for (const p of PROGRAMS) { assert.equal(p.plan.flatMap(x => x.days).length, p.days); for (const x of programRoutines(p, 0, id => r(id).metric)) for (const i of x.items) assert.ok(BY_ID.has(i.ex), i.ex); }
+});
+test('cada nombre lleva a un solo ejercicio', () => {
+  const M = new Map<string, string>(); for (const e of LIBRARY) for (const a of new Set([e.name, ...e.alias].map(norm))) { assert.ok(!M.has(a) || M.get(a) === e.id, `«${a}» está en ${M.get(a)} y en ${e.id}`); M.set(a, e.id); }
+});
+test('los ejercicios de la 4.1 se encuentran por su nombre y al importar', () => {
+  const uno = (q: string) => search(LIBRARY, q)[0]?.id, trae = (n: string) => ALIAS.get(norm(n));
+  assert.ok(search(LIBRARY, 'cuello').length >= 5); assert.equal(uno('sentadilla frontal'), 'front_squat'); assert.equal(uno('press arnold'), 'arnold'); assert.equal(uno('pesa rusa'), 'kb_swing'); assert.equal(uno('burpee'), 'burpee');
+  for (const [n, id] of [['Lying Neck Curls (Weighted)', 'neck_flex'], ['Lying Neck Extension (Weighted)', 'neck_ext'], ['Front Squat', 'front_squat'], ['Goblet Squat', 'goblet'], ['Arnold Press (Dumbbell)', 'arnold'], ['Chin Up', 'chinup'], ['Sumo Deadlift', 'sumo_dl'], ['Ab Wheel', 'ab_wheel'], ['Rowing Machine', 'rower'], ['Upright Row (Barbell)', 'upright_row']]) assert.equal(trae(n), id, n);
+  assert.equal(trae('Bench Press (Barbell)'), 'bench'); assert.equal(trae('Squat (Barbell)'), 'squat'); assert.equal(trae('Deadlift (Barbell)'), 'deadlift');
+});
+test('el cuello parte suave: sube de a poco y no cuenta como algo que falte', () => {
+  const e = BY_ID.get('neck_flex')!; assert.equal(e.group, 'cuello'); assert.equal(increment(e), 1.25); assert.ok(!usesBar(e)); for (const p of PROGRAMS) for (const x of programRoutines(p, 0, id => r(id).metric)) for (const i of x.items) assert.notEqual(BY_ID.get(i.ex)!.group, 'cuello', 'ningún plan lo trae puesto');
 });
 test('nota, racha, semanas y consejos', () => {
   const ws = Array.from({ length: 10 }, (_, k) => W('w' + k, k * 4, [['bench', [S(80 + k, 8)]], ['squat', [S(100, 8)]]])), i = ix(ws), now = addDays(T0, 37); const g = gradeOf({ ...ws[9], done: 1 }, i, r); assert.ok(g.q >= 6 && g.q <= 7); assert.equal(g.prs, 1); assert.ok(gradeOf({ ...ws[9], done: 0.2 }, i, r).q < 5, 'un entreno a medias no llega a «Bueno»'); assert.ok(streak(i, now) >= 5); assert.equal(weeks(i, 6, now).length, 6);

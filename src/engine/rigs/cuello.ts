@@ -21,7 +21,7 @@ export const CUELLO: Record<string, Rig> = {
   } },
   neck_ext: { cam: [28, 70], hand: 'open', at(u) {
     // boca abajo: la cabeza baja mirando el piso y vuelve a quedar en línea con la espalda
-    const y = 43, P0 = pose({ p: [0, y + 9.4, 0], r: [0, 89, 0], c: [0, -5, 0], h: [0, lr(38, -12, u), 0], fw: two(s => [-81, y + 5.6, s * 8]), td: two(s => [-0.62, -0.78, s * 0.06]), kd: two(s => [0, -1, s * 0.1]), s: two(() => [-1, 2, -1]) }), t = trunk(P0), q = weight(t, -1, 0, 10, 10.35, 4), h = two(s => palm(q, t.H.z, s, 6.6, add(mul(q.m, 0.5), t.H.z, -s)));
+    const y = 43, P0 = pose({ p: [0, y + 9.4, 0], r: [0, 89, 0], c: [0, -5, 0], h: [0, lr(-12, 38, u), 0], fw: two(s => [-81, y + 5.6, s * 8]), td: two(s => [-0.62, -0.78, s * 0.06]), kd: two(s => [0, -1, s * 0.1]), s: two(() => [-1, 2, -1]) }), t = trunk(P0), q = weight(t, -1, 0, 10, 10.35, 4), h = two(s => palm(q, t.H.z, s, 6.6, add(mul(q.m, 0.5), t.H.z, -s)));
     return { P: { ...P0, hw: h.map(x => x.hw), ho: h.map(x => x.ho), ed: two(s => add(add(mul(t.C.z, s), t.C.f, 0.1), t.C.u, 0.35)) }, G: [...q.G, ...bench(-64, t.nk[0] - 5, y)] };
   } },
   neck_side: { cam: [26, 66], hand: ['open', 'loose'], at(u) {

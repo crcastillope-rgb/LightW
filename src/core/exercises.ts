@@ -16,7 +16,7 @@ export const ZONES: Record<string, string> = MUS;
 export const MUSCLE_NAMES: Record<string, string> = {
   pecho_sup: 'Pecho superior', pecho_med: 'Pecho medio', serrato: 'Serrato', recto_abd: 'Recto abdominal', oblicuos: 'Oblicuos', dorsal: 'Dorsales', espalda_media: 'Espalda media', trap_sup: 'Trapecio superior', trap_med: 'Trapecio medio', trap_inf: 'Trapecio inferior', lumbar: 'Lumbares',
   gluteo_mayor: 'Glúteo mayor', gluteo_medio: 'Glúteo medio', tfl: 'Tensor de la fascia lata', delt_ant: 'Hombro anterior', delt_lat: 'Hombro lateral', delt_post: 'Hombro posterior', braquial: 'Braquial', tri_larga: 'Tríceps, cabeza larga', tri_lat: 'Tríceps, cabeza lateral', braquiorradial: 'Braquiorradial',
-  flexores: 'Flexores del antebrazo', extensores: 'Extensores del antebrazo', recto_fem: 'Recto femoral', vasto_ext: 'Cuádriceps externo', vasto_int: 'Cuádriceps interno', aductores: 'Aductores', isquio_lat: 'Isquiotibial externo', isquio_med: 'Isquiotibial interno', gemelos: 'Gemelos', soleo: 'Sóleo', tibial: 'Tibial anterior', cuello_ant: 'Esternocleidomastoideo', cuello_post: 'Extensores del cuello',
+  flexores: 'Flexores del antebrazo', extensores: 'Extensores del antebrazo', recto_fem: 'Recto femoral', vasto_ext: 'Cuádriceps externo', vasto_int: 'Cuádriceps interno', aductores: 'Aductores', isquio_lat: 'Isquiotibial externo', isquio_med: 'Isquiotibial interno', gemelos: 'Gemelos', soleo: 'Sóleo', tibial: 'Tibial anterior', cuello_ant: 'Cuello anterior', cuello_post: 'Cuello posterior',
 };
 export const muscleName = (k: string) => MUSCLE_NAMES[k] || ZONES[k] || k;
 export const zoneOf = (k: string) => GROUP[k] || k;
@@ -43,5 +43,6 @@ export function similar(e: Exercise, all: Exercise[], n = 6): Exercise[] {
   return all.filter(x => x.id !== e.id && x.metric !== 'cardio' && !x.gone && soft(x) === soft(e)).map(x => { const m = z(x.main); let s = 0; for (const k of m) s += a.has(k) ? 3 : b.has(k) ? 0.5 : -1.2; for (const k of e.main) if (x.main.includes(k)) s += 1; if (x.gear !== e.gear) s += 0.3; if (x.group === e.group) s += 0.4; return { x, s }; }).filter(o => o.s > 2.4).sort((p, q) => q.s - p.s).slice(0, n).map(o => o.x);
 }
 /** Equipo con el que se calcula el salto de peso. */
-export function increment(e: Exercise): number { const g = norm(e.gear); if (/mancuerna/.test(g)) return 2; if (/maquina|polea|smith/.test(g)) return 5; return 2.5; }
-export const usesBar = (e: Exercise) => /^barra( z)?$/i.test(e.gear) || /smith/i.test(e.gear);
+export function increment(e: Exercise): number { if (e.group === 'cuello') return 1.25; const g = norm(e.gear); if (/mancuerna/.test(g)) return 2; if (/maquina|polea|smith/.test(g)) return 5; return 2.5; }
+/** Barra con discos a los dos lados: se pueden calcular los discos. */
+export const usesBar = (e: Exercise) => /^barra( z| hexagonal| y (banco|soportes).*)?$/i.test(e.gear) || /smith/i.test(e.gear);

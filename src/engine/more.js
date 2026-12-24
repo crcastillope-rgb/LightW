@@ -392,7 +392,7 @@ const MORE = [
  e:['Caer con las piernas rígidas.','Hacerlo encorvado.']},
 {id:'burpee',n:'Burpee',g:'cardio',q:'Peso corporal',ty:'bw',m:['cuadriceps','pecho'],m2:['hombro','triceps','abdomen','gluteo'],
  al:['burpee','burpees','burpi','burpis','burpee over the bar'],
- a:{seq:1,kp:.36,c:['Baja y apoya las manos en el piso','Salta con los pies atrás, a plancha','Trae los pies de vuelta','Ponte de pie','Salta con los brazos arriba','Cae suave'],d:[.82,.7,.7,.82,.84,.84]},
+ a:{seq:1,kp:.36,c:['Baja y apoya las manos en el piso','Salta con los pies atrás, a plancha','Trae los pies de vuelta','Ponte de pie','Salta con los brazos arriba','Cae suave'],d:[.84,.74,.74,.84,.76,.76]},
  s:['Párate con los pies al ancho de la cadera.','Baja y apoya las manos en el piso, adelante de los pies.','Salta con los pies atrás hasta quedar en plancha y tráelos de vuelta.','Ponte de pie y termina con un salto y los brazos arriba.'],
  e:['Hundir la espalda en la plancha.','Caer con las rodillas rígidas.','Apurarte y perder la forma: mejor menos y bien hechos.']},
 ];
