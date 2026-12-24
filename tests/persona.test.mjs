@@ -34,5 +34,5 @@ test('ranking por enlace: se manda, se agrega al tocarlo, se actualiza y se pued
   await tap(q, '.lig-l li button', { hasText: 'Ana' }); await scene(q); await tap(q, '.sheet [aria-label^="Quitar a"]'); await sleep(q, 400); assert.match(await text(q), /Por ahora corres solo/); await tap(q, '.toast button'); assert.equal(await q.locator('.lig-l li').count(), 2); assert.deepEqual(p.errs, []); assert.deepEqual(q.errs, []); await a.close(); await b.close();
 });
 test('un enlace dañado avisa y no agrega a nadie', async () => {
-  const c = await ctx(), p = await start(c, srv.url + '?liga=MX5jYXRhMDAwMDF-Q2F0YX4yMDI2MTIxNH5wbn40fjR-MTV'); await sleep(p, 500); assert.match(await text(p), /no|incompleto|dañado/i); assert.equal(((await kv(p)).league?.friends || []).length, 0); assert.equal(new URL(p.url()).search, ''); assert.deepEqual(p.errs, []); await c.close();
+  const c = await ctx(), p = await start(c, srv.url + '?liga=MX5jYXRhMDAwMDF-Q2F0YX4yMDI2MTIxNH5wbn40fjR-MTV'); await sleep(p, 500); assert.match(await text(p), /llegó cortado/); assert.equal(((await kv(p)).league?.friends || []).length, 0); assert.equal(new URL(p.url()).search, ''); assert.deepEqual(p.errs, []); await c.close();
 });

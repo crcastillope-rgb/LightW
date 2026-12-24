@@ -26,7 +26,7 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 1. `npm install` la primera vez.
 2. Cambia `src/` (o `web/`). `npm run check` revisa los tipos.
 3. Si el cambio se nota en la app, sube `version` en `package.json` (2.0.0 → 2.0.1 si es un arreglo, 2.1.0 si es algo nuevo). El caché del teléfono lleva ese número: sin subirlo, el teléfono no se entera.
-4. `npm run build` y `npm test` (unos 4 minutos). Las pruebas usan datos inventados, celulares simulados y una base de datos que vive solo en la prueba.
+4. `npm run build` y `npm test` (unos 6 minutos). Las pruebas usan datos inventados, celulares simulados y una base de datos que vive solo en la prueba.
 5. Si tocaste el 3D: `npm run hoja` (o `npm run hoja -- squat bench`) y mira `tmp-build/hoja.jpg`. Si cambió cómo se ve un ejercicio, `npm run fotos` rehace las imágenes de la app; para unos pocos: `node tools/render/shots.mjs ex id…` y `python3 tools/render/assets.py tmp-build/shots --solo`. `node tools/render/revisa.mjs` saca varios momentos de cada movimiento, para buscar cortes raros. Si cambias una pieza de las skins, `node tools/render/skins.mjs` rehace sus miniaturas.
 6. Commit en español que diga qué cambió para el usuario, con los archivos generados incluidos. Los cambios grandes van en una rama con pull request.
 
