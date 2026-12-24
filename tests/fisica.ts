@@ -2,7 +2,7 @@
    La usan tests/fisica.test.ts y, para mirar los números, node tools/render/fisica.mjs [ids…] */
 import * as THREE from 'three';
 import { decode, geometry, mirror } from '../src/engine/athlete';
-import { BAR, DB, type Part } from '../src/engine/gear';
+import { BAR, DB, KB, type Part } from '../src/engine/gear';
 import type { Pose } from '../src/engine/freepose';
 import type { Anim } from '../src/engine/pose';
 import { phaseAt } from '../src/engine/pose';
@@ -19,6 +19,7 @@ export function solids(p: Part, i: number): Solid[] {
   if (p.k === 'rod') return p.r < 0.7 ? [] : [S('fierro', mid(p.a, p.b), nrm(sub(p.b, p.a)), len(sub(p.b, p.a)) / 2, p.r)];
   if (p.k === 'disc' || p.k === 'plate') return [S(p.k === 'disc' ? 'rueda' : 'disco', p.c, nrm(p.n), p.w / 2, p.r)];
   if (p.k === 'db') return [S('mancuerna', off(p.c, p.n, 9.6), p.n, 3.8, p.r), S('mancuerna', off(p.c, p.n, -9.6), p.n, 3.8, p.r)];
+  if (p.k === 'kb') return [S('pesa rusa', off(p.c, p.d, p.r + KB), p.d, p.r * 0.78, p.r * 0.84)];
   if (p.k === 'bar') { const b = BAR[p.t]; return [S('barra', p.c, p.n, b.inner, 1.4), ...[1, -1].map(s => S('disco de la barra', off(p.c, p.n, s * (b.inner + 6.5)), p.n, 5.2, b.r))]; }
   if (p.k === 'tube') { const y = nrm(sub(p.b, p.a)), z = nrm(off(p.up, y, -dot(p.up, y))), x = cross(y, z); return [{ soft, name: 'tubo', i, c: mid(p.a, p.b), ax: [x, y, z], h: [p.w / 2, len(sub(p.b, p.a)) / 2, p.d / 2], round: false, r: 0 }]; }
   const z = cross(p.x, p.y); return [{ soft, name: 'cojín o caja', i, c: p.c, ax: [p.x, p.y, z], h: [p.s[0] / 2, p.s[1] / 2, p.s[2] / 2], round: false, r: 0 }];
@@ -50,7 +51,7 @@ export function lab(mod: { meta: any; data: string }): Lab {
         J.leg.forEach((l, i) => { const d = len(sub(l.an, l.hip)) - (LEN.th + LEN.sh); if (d > R.corto) { R.corto = d; R.cortoEn = `pierna ${i ? 'izq' : 'der'} en ${t}`; } R.ang.rodilla = Math.min(R.ang.rodilla, 180 - Math.acos(Math.max(-1, Math.min(1, dot(nrm(sub(l.kn, l.hip)), nrm(sub(l.an, l.kn)))))) * 57.3); });
         const pts = [...J.arm.map(a => a.ha), ...J.leg.map(l => l.an), J.nk, J.pel]; first ||= pts; pts.forEach((p, i) => (R.mueve = Math.max(R.mueve, len(sub(p, first![i])))));
         // cada puño con algo adentro
-        for (let i = 0; i < 2; i++) if (kind(i) === 'grip') { const h = J.arm[i].ha, T: V = [P.at.thumb[i].x, P.at.thumb[i].y, P.at.thumb[i].z]; let best = 99; for (const p of s.G) for (const z of p.k === 'db' ? [{ c: p.c, n: p.n, h: 7, r: 1.5 }] : p.k === 'bar' ? [{ c: p.c, n: p.n, h: BAR[p.t].inner, r: 1.4 }] : p.k === 'rod' && p.r > 0.7 && p.r < 2.6 ? [{ c: [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2, (p.a[2] + p.b[2]) / 2] as V, n: nrm(sub(p.b, p.a)), h: len(sub(p.b, p.a)) / 2, r: p.r }] : []) { const d = sub(h, z.c), a = dot(d, z.n), off = Math.sqrt(Math.max(0, dot(d, d) - a * a)), al = Math.acos(Math.min(1, Math.abs(dot(T, z.n)))) * 57.3; if (Math.abs(a) < z.h + 1) best = Math.min(best, off + Math.max(0, al - (p.k === 'bar' && p.t === 'ez' ? 24 : 12)) * 0.12); } if (best > R.mano) { R.mano = best; R.manoEn = `mano ${i ? 'izq' : 'der'} en ${t}`; } }
+        for (let i = 0; i < 2; i++) if (kind(i) === 'grip') { const h = J.arm[i].ha, T: V = [P.at.thumb[i].x, P.at.thumb[i].y, P.at.thumb[i].z]; let best = 99; for (const p of s.G) for (const z of p.k === 'db' || p.k === 'kb' ? [{ c: p.c, n: p.n, h: 7, r: 1.5 }] : p.k === 'bar' ? [{ c: p.c, n: p.n, h: BAR[p.t].inner, r: 1.4 }] : p.k === 'rod' && p.r > 0.7 && p.r < 2.6 ? [{ c: [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2, (p.a[2] + p.b[2]) / 2] as V, n: nrm(sub(p.b, p.a)), h: len(sub(p.b, p.a)) / 2, r: p.r }] : []) { const d = sub(h, z.c), a = dot(d, z.n), off = Math.sqrt(Math.max(0, dot(d, d) - a * a)), al = Math.acos(Math.min(1, Math.abs(dot(T, z.n)))) * 57.3; if (Math.abs(a) < z.h + 1) best = Math.min(best, off + Math.max(0, al - (p.k === 'bar' && p.t === 'ez' ? 24 : 12)) * 0.12); } if (best > R.mano) { R.mano = best; R.manoEn = `mano ${i ? 'izq' : 'der'} en ${t}`; } }
         if (rig.stand) { const c = com(J, rig.kg?.(s) || []), fx = (J.leg[0].an[0] + J.leg[1].an[0]) / 2; R.peso[0] = Math.min(R.peso[0], c[0] - fx); R.peso[1] = Math.max(R.peso[1], c[0] - fx); R.peso[2] = Math.max(R.peso[2], Math.abs(c[2] - (J.leg[0].an[2] + J.leg[1].an[2]) / 2)); }
         if (k % (opt.fast ? 15 : 6)) continue;
         // malla contra fierros, cojines y piso

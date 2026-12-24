@@ -11,7 +11,8 @@ export type Part = Base & (
   /** rueda: centro, eje, radio y ancho */ | { k: 'disc'; c: V; n: V; r: number; w: number }
   /** disco de pesas */ | { k: 'plate'; c: V; n: V; r: number; w: number }
   /** barra cargada: centro, eje hacia la derecha y dirección del quiebre (solo barra Z) */ | { k: 'bar'; c: V; n: V; t: BarKind; e: V }
-  /** mancuerna: centro y eje */ | { k: 'db'; c: V; n: V; r: number });
+  /** mancuerna: centro y eje */ | { k: 'db'; c: V; n: V; r: number }
+  /** pesa rusa: centro del mango, eje del mango, hacia dónde cuelga y radio de la bola */ | { k: 'kb'; c: V; n: V; d: V; r: number });
 export type BarKind = 'bb' | 'bbl' | 'ez';
 /** Mitad del largo útil, largo total y radio de los discos de cada barra. */
 export const BAR: Record<BarKind, { inner: number; half: number; r: number }> = { bb: { inner: 50, half: 98, r: 22.5 }, bbl: { inner: 44, half: 68, r: 15.5 }, ez: { inner: 30, half: 56, r: 13.5 } };
@@ -29,6 +30,9 @@ export const disc = (c: V, n: V, r: number, w: number, m: Mat = 'iron'): Part =>
 export const plate = (c: V, n: V, r: number, w: number, m: Mat = 'plate'): Part => ({ k: 'plate', c, n, r, w, m });
 export const bar = (c: V, t: BarKind = 'bb', tilt = 0, e: V = [1, 0, 0]): Part => ({ k: 'bar', c, t, m: 'steel', n: [0, Math.sin(tilt), Math.cos(tilt)], e });
 export const db = (c: V, n: V, r = DB.r): Part => ({ k: 'db', c, n: nrm(n), r, m: 'iron' });
+/** Pesa rusa: el centro de la bola queda a `r + KB` del mango. */
+export const KB = 6.4;
+export const kb = (c: V, n: V, d: V, r = 9): Part => { const y = nrm(d); return { k: 'kb', c, d: y, n: nrm(flat(n, y)), r, m: 'iron' }; };
 export const far = (l: Part[]): Part[] => l.map(p => ({ ...p, far: 1 as const }));
 
 /** Rodillo acolchado a lo ancho. */

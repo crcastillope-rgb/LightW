@@ -26,6 +26,6 @@ for (const e of EX) test(`física: ${e.id}`, () => {
   if (!skip.includes('quieto')) ok(r.mueve >= 4, 'no se mueve');
   if (rig.stand) ok(r.peso[0] >= -4 && r.peso[1] <= 14 && r.peso[2] <= 6, `se caería: el peso queda entre ${r.peso[0].toFixed(1)} y ${r.peso[1].toFixed(1)} cm del tobillo`);
   ok(r.piso < 1.2 || r.suela < 1.2 || Object.values(r.toca).some(x => x < 0.6) || FIJA.has(e.id), 'flota: no se apoya en nada');
-  ok(r.resbala <= 1, `un pie plantado resbala ${r.resbala.toFixed(1)} cm`);
+  if (!skip.includes('pista')) ok(r.resbala <= 1, `un pie plantado resbala ${r.resbala.toFixed(1)} cm`);
   ok(r.ang.muneca <= (open ? 92 : 65) && r.ang.codo >= 28 && r.ang.rodilla >= 32, `articulación forzada: muñeca ${r.ang.muneca.toFixed(0)}°, codo ${r.ang.codo.toFixed(0)}°, rodilla ${r.ang.rodilla.toFixed(0)}°`);
 });
