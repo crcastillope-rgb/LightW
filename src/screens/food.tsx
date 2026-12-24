@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { soft } from '../core/exercises';
 import { isWork } from '../core/stats';
 import type { BodyEntry, SetData } from '../core/types';
-import { DAY, dayKey, fmt0, keyDate, median, sum, weekday } from '../core/util';
+import { DAY, dayKey, fmt0, keyDate, median, plural, sum, weekday } from '../core/util';
 import { body, ex, index, isSoft, profile, removeBody, routineList, saveBody } from '../data/store';
 import { crearIngesta, type Ingesta, type Resumen, type TipoDia } from '../food/ingesta.js';
 import { Icon, PageTop, Section, toast } from '../ui/kit';
@@ -45,7 +45,8 @@ const food = signal<Resumen | null | undefined>(undefined); let reg: Ingesta | n
 export function ingesta(): Ingesta {
   if (reg) return reg; const last = (k: 'kg' | 'waist' | 'fat') => [...body.peek()].reverse().find(x => x[k])?.[k];
   const r = (reg = crearIngesta({
-    tema: 'oscuro', colores: COLORS, perfil: { nombre: profile.peek().name, peso: last('kg'), cintura: last('waist'), grasa: last('fat') }, tipoDia: dayKind, fuerza: strength, medidas: () => body.value.map(x => ({ f: x.d, peso: x.kg, cintura: x.waist })), alMedir: keep,
+    // el margen evita que la barra salte hacia arriba al llegar al final de la página
+    tema: 'oscuro', colores: COLORS, css: '#tabs { margin-top: -78px }', perfil: { nombre: profile.peek().name, peso: last('kg'), cintura: last('waist'), grasa: last('fat') }, tipoDia: dayKind, fuerza: strength, medidas: () => body.value.map(x => ({ f: x.d, peso: x.kg, cintura: x.waist })), alMedir: keep,
     hoja: shut => { const l = openGhost(shut); return () => { if (l) close(l); }; }, alCambiar: s => { food.value = s; },
   }));
   // si cambian los entrenos, las rutinas o las medidas, el día se vuelve a calcular
@@ -54,12 +55,14 @@ export function ingesta(): Ingesta {
 /** El respaldo de LightW lleva también la comida, en un campo aparte que las versiones anteriores ignoran. */
 export const withFood = (text: string) => (ingesta().lista ? JSON.stringify({ ...JSON.parse(text), ingesta: ingesta().respaldo() }) : text);
 export function restoreFood(text: string) { const f = JSON.parse(text).ingesta; if (f) try { ingesta().cargar(f); } catch { toast('No pude leer las comidas de ese respaldo'); } }
+/** Un respaldo de la app «Registro de ingesta» sola también se puede cargar desde Ajustes. */
+export function onlyFood(text: string) { if (JSON.parse(text)?.app !== 'registro-ingesta') return false; toast(`Listo: ${plural(ingesta().cargar(text), 'día', 'días')} de comidas`); return true; }
 
 function FoodPage() { const r = useRef<HTMLDivElement>(null); useLayoutEffect(() => { const e = ingesta().el; r.current!.append(e); return () => e.remove(); }, []); return <><PageTop title={<h2>Comida</h2>} /><div class="fd-p" ref={r} /></>; }
 export function openFood(from?: Element | null, add?: boolean) { openPage(() => <FoodPage />, { key: 'comida', label: 'Comida', from, drag: false }); if (add) setTimeout(() => ingesta().agregar(), 320); }
 
-/** Tarjeta de Hoy: cuánto queda por comer. */
-export function FoodCard() {
-  useEffect(() => void ingesta(), []); const r = food.value, left = r ? r.metaKcal - r.kcal : 0, p = r ? Math.min(1, r.proteina / r.metaProteina) : 0;
-  return <Section title="Comida"><div class="fd"><button type="button" class="fd-b" data-card onClick={q => openFood(q.currentTarget.closest('.fd'))}>{r ? <><b>{left >= 0 ? `Te quedan ${fmt0(left)} kcal` : `Te pasaste por ${fmt0(-left)} kcal`}</b><i style={{ '--w': `${Math.round(p * 100)}%` }} /><small>{fmt0(r.proteina)} de {fmt0(r.metaProteina)} g de proteína</small></> : r === null && <><b>Anota lo que comes</b><small>Calcula tus calorías y tu proteína según lo que entrenas.</small></>}</button>{r && <button type="button" class="rc-go" aria-label="Agregar comida" onClick={q => openFood(q.currentTarget.closest('.fd'), true)}><Icon n="plus" s={26} w={2.8} /></button>}</div></Section>;
+/** Tarjeta de Hoy: cuánto queda por comer. Con `quiet` aparece solo si ya hay registro. */
+export function FoodCard({ quiet }: { quiet?: boolean }) {
+  useEffect(() => void ingesta(), []); const r = food.value; if (quiet && !r) return null; const left = r ? r.metaKcal - Math.round(r.kcal) : 0, p = r ? Math.min(1, r.proteina / r.metaProteina) : 0;
+  return <Section title="Comida"><div class="fd"><button type="button" class="fd-b" data-card onClick={q => openFood(q.currentTarget.closest('.fd'))}>{r ? <><b>{left >= 0 ? `Te quedan ${fmt0(left)}\u00a0kcal` : `Te pasaste por ${fmt0(-left)}\u00a0kcal`}</b><i style={{ '--w': `${Math.round(p * 100)}%` }} /><small>{fmt0(r.proteina)} de {fmt0(r.metaProteina)} g de proteína</small></> : r === null && <><b>Anota lo que comes</b><small>Calcula tus calorías y tu proteína según lo que entrenas.</small></>}</button>{r && <button type="button" class="rc-go" aria-label="Agregar comida" onClick={q => openFood(q.currentTarget.closest('.fd'), true)}><Icon n="plus" s={26} w={2.8} /></button>}</div></Section>;
 }

@@ -15,7 +15,6 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 | `src/data/` | `persist.ts` (IndexedDB en el teléfono, cuenta de Claude en el artefacto), `store.ts` (estado con señales, guardado, copias, deshacer), `session.ts` (entreno en curso) |
 | `src/ui/` | Piezas: `nav.tsx` (pestañas, páginas, hojas y botón atrás), `motion.ts` (resortes y transiciones), `kit.tsx`, `keypad.tsx`, `sets.tsx`, `charts.tsx`, `bodymap.tsx`, `pic.tsx` (fotos y visor 3D), `device.ts` (descanso, avisos, instalar, archivos) |
 | `src/screens/` | Hoy, Rutinas, Entrenar (`logger`), Progreso, Ejercicios, Resumen, Compartir, Ajustes |
-| `src/food/` | Comida: `ingesta.js` y `ingesta.d.ts` son el registro de ingesta, que se construye en otro proyecto. **No se editan aquí** |
 | `src/engine/` | Maniquí 3D: `library.js` (66 ejercicios: textos, músculos y coreografía), `pose.ts`, `placement.ts` (agarre, pies y cámara de cada uno), `figure.ts` (three.js) |
 | `src/styles.css` | Todo el diseño. Los colores y medidas están en `:root` |
 | `public/` | Maniquí, letra e imágenes. `web/`: página, service worker, manifest e íconos |
@@ -60,7 +59,8 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 - `src/styles.css` ahora junta varias hojas: `base.css` (colores y medidas en `:root`), `games/games.css`, `compartir.css`, `comunidad.css` y `espalda.css`.
 
 ## Comida (versión 3.1)
-- `src/screens/food.tsx` conecta el registro de ingesta con LightW: tarjeta en Hoy, página «Comida» y respaldo. Todo lo propio de LightW va ahí; `src/food/ingesta.js` se reemplaza entero cuando sale una versión nueva.
+- `src/screens/food.tsx` conecta el registro de ingesta con LightW: tarjeta en Hoy, página «Comida» y respaldo. Todo lo propio de LightW va ahí.
+- `src/food/ingesta.js` y `ingesta.d.ts` se construyen en otro proyecto. **No se editan aquí**: se reemplazan enteros cuando sale una versión nueva. Lo que haya que ajustar se hace desde el puente (opciones `colores` y `css`).
 - El registro vive en su propio *shadow root*: los estilos de LightW no le llegan. Los colores se le pasan en `COLORS`.
 - El tipo de día sale del entreno hecho o de la rutina que toca, y la fuerza sale de las marcas. Peso y cintura se guardan solo en las medidas de LightW.
 - Las comidas quedan en localStorage `registro-ingesta-v2`. No entran en las copias automáticas; sí en «Guardar un respaldo» (campo `ingesta`). «Borrar todos mis datos» no las borra: eso se hace en Comida, Plan.

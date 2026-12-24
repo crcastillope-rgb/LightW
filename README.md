@@ -10,6 +10,7 @@ Mi registro de gimnasio. Se usa como app en el teléfono, funciona sin internet 
 - **Descansar:** tres juegos que duran lo mismo que tu descanso y te devuelven a tu serie a tiempo.
 - **Rutinas:** semana de lunes a domingo, carpetas, planes listos y cuántas series recibe cada músculo.
 - **Progreso:** récords, curvas de fuerza, calendario, peso y medidas.
+- **Comida:** anota lo que comes tal como lo dirías y compara calorías y proteína con lo que entrenas ese día.
 - **Objetivos:** un peso, unas repeticiones o un tiempo por alcanzar.
 - **Espalda y postura:** siete ejercicios de movilidad, una rutina de 20 minutos y qué dicen los estudios, con sus fuentes.
 - **Comunidad:** muro, perfiles y ranking con la gente que invites. Aparece cuando se conecta el servidor (`servidor/LEEME.md`).
