@@ -72,7 +72,7 @@ test('importa el archivo de ejemplo de Hevy', () => {
   assert.equal(fixText('MÃ¡quina'), 'Máquina'); assert.equal(dayKey(parseDate('10 dic 2026, 20:24')), '2026-12-10'); assert.equal(dayKey(parseDate('2026-12-10 20:24')), '2026-12-10');
 });
 test('biblioteca, búsqueda, alternativas y planes', () => {
-  assert.equal(LIBRARY.length, 73); for (const e of LIBRARY) { assert.ok(e.anim && e.main.length && e.steps.length, e.id); } assert.equal(search(LIBRARY, 'press banca')[0].group, 'pecho'); assert.equal(search(LIBRARY, 'sentadilla')[0].id, 'squat'); assert.ok(search(LIBRARY, 'biceps polea').some(e => e.id === 'cable_curl'));
+  assert.equal(LIBRARY.length, 74); for (const e of LIBRARY) { assert.ok(e.anim && e.main.length && e.steps.length, e.id); } assert.equal(search(LIBRARY, 'press banca')[0].group, 'pecho'); assert.equal(search(LIBRARY, 'sentadilla')[0].id, 'squat'); assert.ok(search(LIBRARY, 'biceps polea').some(e => e.id === 'cable_curl'));
   assert.ok(similar(BY_ID.get('bench')!, LIBRARY).some(e => e.id === 'db_bench')); assert.ok(!similar(BY_ID.get('bench')!, LIBRARY).some(e => e.id === 'squat')); for (const p of PROGRAMS) { assert.equal(p.plan.flatMap(x => x.days).length, p.days); for (const x of programRoutines(p, 0, id => r(id).metric)) for (const i of x.items) assert.ok(BY_ID.has(i.ex), i.ex); }
 });
 test('nota, racha, semanas y consejos', () => {

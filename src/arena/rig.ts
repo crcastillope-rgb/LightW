@@ -1,7 +1,7 @@
 /* Cuerpo libre para los juegos: el mismo maniquí anatómico del visor, movido con poses numéricas (engine/freepose) que se pueden mezclar. */
 import * as THREE from 'three';
 import { mirror, type Athlete } from '../engine/athlete';
-import { GROUP } from '../engine/placement';
+import { GROUP } from '../engine/muscles';
 import { Poser, restOf, bi, type Rest } from '../engine/poser';
 import type { Pose } from '../engine/freepose';
 export { ANKLE, copy, mix, pose, type Pose } from '../engine/freepose';

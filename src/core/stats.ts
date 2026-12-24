@@ -1,6 +1,6 @@
 /** Todo lo que se calcula a partir de los entrenos: historial por ejercicio, récords, volumen y series por músculo. */
 import type { BodyEntry, Metric, SetData, Workout } from './types';
-import { GROUP } from '../engine/placement';
+import { GROUP } from '../engine/muscles';
 import { soft, zoneOf, type Exercise } from './exercises';
 import { addDays, dayKey, startOfWeek, sum } from './util';
 

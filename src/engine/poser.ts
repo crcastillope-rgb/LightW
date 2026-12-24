@@ -50,9 +50,9 @@ function ik(o: V3, a: V3, c: V3, l1: number, l2: number, pole: V3) {
 }
 
 export class Poser {
-  /** posiciones útiles después de `set` */ at = { hand: [v3(), v3()], elbow: [v3(), v3()], thumb: [v3(), v3()], foot: [v3(), v3()], head: v3(), chest: v3() };
+  /** posiciones útiles después de `set` */ at = { hand: [v3(), v3()], elbow: [v3(), v3()], thumb: [v3(), v3()], foot: [v3(), v3()], head: v3(), chest: v3(), /** cuánto dobla la punta de cada pie, en grados */ bend: [0, 0] };
   /** Punto exacto al que va cada mano (golpes): posición junto a la raíz y peso 0–1. */ aim = [{ p: v3(), w: 0 }, { p: v3(), w: 0 }];
-  private F = [v3(), v3(), v3(), v3(), v3(), v3()]; private W = Array.from({ length: 14 }, () => v3());
+  private F = [v3(), v3(), v3(), v3(), v3(), v3()]; private W = Array.from({ length: 16 }, () => v3());
   constructor(private bones: THREE.Bone[], private rest: Rest, private socks: THREE.Mesh[]) {}
   private delta(o: THREE.Quaternion, i: number) { return o.setFromRotationMatrix(MT[0].extractRotation(this.bones[i].matrix)).multiply(Q[5].copy(this.rest.q[i]).invert()); }
   private half(i: number, a: number, b: number, j0: V3, j1: V3) { const q = this.delta(Q[2], a).slerp(this.delta(Q[3], b), 0.5), o = T[5].setFromMatrixPosition(this.rest.m[i]).sub(j0).applyQuaternion(q).add(j1); this.bones[i].matrix.compose(o, q.multiply(this.rest.q[i]), T[6].set(1, 1, 1)); }
@@ -72,32 +72,43 @@ export class Poser {
     for (let i = 0; i < 2; i++) {
       const s = i ? -1 : 1, sh = W[5].copy(nk).addScaledVector(U2, -6).addScaledVector(F2, SHX).addScaledVector(Z2, s * SHO), ap = P.ap?.[i], ce = ap ? Math.cos(ap[1] * D) * ap[2] : 0, a = ap ? [Math.cos(ap[0] * D) * ce, Math.sin(ap[1] * D) * ap[2], Math.sin(ap[0] * D) * ce, ap[3]] : P.a[i], o = P.s?.[i]; if (o) sh.addScaledVector(F2, o[0]).addScaledVector(U2, o[1]).addScaledVector(Z2, s * o[2]);
       const ha = W[6], fix = P.hw?.[i], mx = L.ua + L.fa - 0.4; if (fix) vec(ha, fix); else ha.copy(sh).addScaledVector(F2, a[0]).addScaledVector(U2, a[1]).addScaledVector(Z2, s * a[2]); if (this.aim[i].w > 0) ha.lerp(this.aim[i].p, this.aim[i].w); const dl = ha.distanceTo(sh); if (dl > mx) ha.sub(sh).multiplyScalar(mx / dl).add(sh);
-      const e = P.e[i], ed = P.ed?.[i], pole = W[7]; if (ed) vec(pole, ed); else pole.set(0, 0, 0).addScaledVector(F2, e[0]).addScaledVector(U2, e[1]).addScaledVector(Z2, s * e[2]); const el = ik(W[8], sh, ha, L.ua, L.fa, pole); this.arm(s, sh, el, ha, pole, a[3] * D, P.ho?.[i]); this.at.hand[i].copy(ha); this.at.elbow[i].copy(el);
+      const e = P.e[i], ed = P.ed?.[i], pole = W[7]; if (ed) vec(pole, ed); else pole.set(0, 0, 0).addScaledVector(F2, e[0]).addScaledVector(U2, e[1]).addScaledVector(Z2, s * e[2]); const el = ik(W[8], sh, ha, L.ua, L.fa, pole); this.arm(s, sh, el, ha, pole, a[3] * D, P.ho?.[i], P.g?.[i]); this.at.hand[i].copy(ha); this.at.elbow[i].copy(el);
       const hip = W[5].copy(pel).addScaledVector(Z1, s * HIP), f = P.f[i], an = W[6], ft = P.fw?.[i]; if (ft) vec(an, ft); else an.set(P.p[0] + f[0], f[1], P.p[2] + s * f[2]); const td = P.t[i], cp = Math.cos(td[0] * D), tw = P.td?.[i], toe = W[7]; if (tw) vec(toe, tw).normalize(); else toe.set(cp * Math.cos(td[1] * D), Math.sin(td[0] * D), s * cp * Math.sin(td[1] * D)); const lm = L.th + L.sh - 0.2, ll = an.distanceTo(hip); if (ll > lm) an.sub(hip).multiplyScalar(lm / ll).add(hip);
-      const kd = P.kd?.[i], kp = W[8]; if (kd) vec(kp, kd); else kp.copy(F1).addScaledVector(Z1, s * P.k[i]).addScaledVector(U1, 0.15); const kn = ik(W[9], hip, an, L.th, L.sh, kp); this.leg(s, i, hip, kn, an, toe, kp, tw && tw.length > 3 ? tw : null); this.at.foot[i].copy(an);
+      const kd = P.kd?.[i], kp = W[8]; if (kd) vec(kp, kd); else kp.copy(F1).addScaledVector(Z1, s * P.k[i]).addScaledVector(U1, 0.15); const kn = ik(W[9], hip, an, L.th, L.sh, kp); this.leg(s, i, hip, kn, an, toe, kp, tw && tw.length > 3 ? tw : null); this.at.foot[i].copy(an); this.at.bend[i] = P.b?.[i] || 0;
     }
     for (const b of B) b.matrixWorldNeedsUpdate = true;
   }
-  private arm(s: number, sh: V3, el: V3, ha: V3, pole: V3, twist: number, own?: number[] | null) {
-    const B = this.bones, R = this.rest, [, , , F, U, Zc] = this.F, W = this.W, fa = T[8].copy(ha).sub(el).normalize(), ua = T[9].copy(el).sub(sh).normalize(), out = T[10].copy(Zc).multiplyScalar(s);
-    const Y = T[12], Z = T[13], X = T[14]; if (own) { Y.set(own[0], own[1], own[2]).normalize(); proj(Z, T[11].set(own[3], own[4], own[5]), Y).normalize(); }
-    else { const th = proj(T[11], U, fa); if (th.lengthSq() < 0.03) proj(th, F, fa); th.normalize().applyAxisAngle(fa, -s * twist); Y.copy(fa); if (s > 0) Z.crossVectors(Y, th); else Z.crossVectors(th, Y); }
+  private arm(s: number, sh: V3, el: V3, ha: V3, pole: V3, twist: number, own?: number[] | null, grip?: number[] | null) {
+    const B = this.bones, R = this.rest, [, , , F, U, Zc] = this.F, W = this.W, fa = T[8], ua = T[9], out = T[10].copy(Zc).multiplyScalar(s), Y = T[12], Z = T[13], X = T[14], wr = W[10], th = T[11];
+    // la muñeca depende de cómo queda la mano, y la mano de hacia dónde va el antebrazo: se afina en tres pasadas, sin estirar huesos
+    for (let k = 0; k < 3; k++) {
+      fa.copy(ha).sub(el).normalize();
+      if (own) { Y.set(own[0], own[1], own[2]).normalize(); proj(Z, th.set(own[3], own[4], own[5]), Y).normalize(); }
+      else if (grip) { th.set(grip[0], grip[1], grip[2]).normalize(); if (proj(Y, fa, th).lengthSq() < 0.0025) proj(Y, F, th); Y.normalize(); if (s > 0) Z.crossVectors(Y, th); else Z.crossVectors(th, Y); if (grip[3]) { const b = grip[3] * (Math.PI / 180), c = Math.cos(b), n = Math.sin(b); T[16].copy(Y); Y.multiplyScalar(c).addScaledVector(Z, n); Z.multiplyScalar(c).addScaledVector(T[16], -n); } }
+      else { th.crossVectors(Zc, fa); const q = 1 - th.length(); proj(T[16], T[15].copy(th).addScaledVector(F, q * q), fa); th.copy(T[16]).normalize().applyAxisAngle(fa, -s * twist); Y.copy(fa); if (s > 0) Z.crossVectors(Y, th); else Z.crossVectors(th, Y); }
+      wr.copy(ha).addScaledVector(Y, -6.77).addScaledVector(Z, 1.88); ik(el, sh, wr, L.ua, L.wr, pole);
+    }
+    fa.copy(wr).sub(el).normalize(); ua.copy(el).sub(sh).normalize();
     X.crossVectors(Y, Z); this.at.thumb[s > 0 ? 0 : 1].copy(X).multiplyScalar(-s); B[bi(s, 'hand')].matrix.makeBasis(X, Y, Z).setPosition(ha);
-    const wr = W[10].copy(ha).addScaledVector(Y, -6.77).addScaledVector(Z, 1.88), f = W[11].copy(wr).sub(el).normalize(), bend = Math.sqrt(Math.max(0, 1 - ua.dot(fa) ** 2)), w = clamp((bend - 0.06) / 0.2, 0, 1), fb = proj(T[15], T[16].copy(pole).negate(), ua); if (fb.lengthSq() < 1e-4) proj(fb, F, ua); fb.normalize();
+    const f = W[11].copy(fa), bend = Math.sqrt(Math.max(0, 1 - ua.dot(fa) ** 2)), w = clamp((bend - 0.06) / 0.2, 0, 1), fb = proj(T[15], T[16].copy(pole).negate(), ua); if (fb.lengthSq() < 1e-4) proj(fb, F, ua); fb.normalize();
     const zu = proj(T[17], fa, ua); if (zu.lengthSq() > 1e-6) zu.normalize(); zu.multiplyScalar(w).addScaledVector(fb, 1 - w).normalize(); const zf = proj(T[18], T[16].copy(ua).negate(), f); if (zf.lengthSq() > 1e-6) zf.normalize(); zf.multiplyScalar(w).addScaledVector(proj(T[16], zu, f).normalize(), 1 - w).normalize();
     const cl = W[12].setFromMatrixPosition(R.m[bi(s, 'clav')]).applyMatrix4(R.inv[1]).applyMatrix4(B[1].matrix); frame(B[bi(s, 'clav')].matrix, cl, sh, R.j['clav' + s].distanceTo(R.j['shoulder' + s]), U); frame(B[bi(s, 'uarm')].matrix, sh, el, L.ua, zu); frame(B[bi(s, 'farm')].matrix, el, wr, L.wr, zf);
-    // pronación: cuánto gira la mano respecto del antebrazo
-    const dn = T[19].copy(zf).negate(), dz = proj(T[20], Z, f).normalize(); let a = Math.atan2(T[21].copy(dn).cross(dz).dot(f), dn.dot(dz)) * -s; if (a < -0.7) a += Math.PI * 2; if (a > 3.6) a = 3.6; const tw = (k: number) => T[22].copy(zf).applyAxisAngle(f, -s * a * k); frame(B[bi(s, 'farmH')].matrix, el, wr, L.wr, tw(0.5)); frame(B[bi(s, 'farmT')].matrix, el, wr, L.wr, tw(1));
-    const hd = T[19].copy(R.j['elbow' + s]).sub(R.j['shoulder' + s]).normalize().applyQuaternion(this.delta(Q[2], 1)).add(ua), am = 1 - clamp(hd.length() / 1.2, 0, 1); hd.addScaledVector(out, 0.9 * am).addScaledVector(F, 0.5 * am).normalize(); const zd = proj(T[20], F, hd).normalize().add(proj(T[21], zu, hd).normalize()); if (zd.lengthSq() < 0.05) proj(zd, F, hd); frame(B[bi(s, 'delt')].matrix, sh, W[13].copy(sh).addScaledVector(hd, L.ua), L.ua, zd);
+    // pronación: cuánto gira la mano respecto del antebrazo, una vez enderezada la muñeca
+    const dn = T[19].copy(zf).negate(), dz = T[20].copy(Z).addScaledVector(T[21].copy(Y).add(f), -f.dot(Z) / Math.max(0.05, 1 + Y.dot(f))).normalize(); let a = Math.atan2(T[21].copy(dn).cross(dz).dot(f), dn.dot(dz)) * -s; if (a < -Math.PI / 2) a += Math.PI * 2; a = clamp(a, -1, 3.9); const tw = (k: number) => T[22].copy(zf).applyAxisAngle(f, -s * a * k); frame(B[bi(s, 'farmH')].matrix, el, wr, L.wr, tw(0.5)); frame(B[bi(s, 'farmT')].matrix, el, wr, L.wr, tw(1));
+    const d0 = W[14].copy(R.j['elbow' + s]).sub(R.j['shoulder' + s]).normalize().applyQuaternion(this.delta(Q[2], 1)), hd = T[19].copy(d0).add(ua), am = 1 - clamp(hd.length() / 1.2, 0, 1); hd.addScaledVector(out, 0.9 * am).addScaledVector(F, 0.5 * am).normalize(); const zd = this.half0(T[20], hd, 0.5 * (this.roll(ua, zu, s) + this.roll(T[23].copy(d0), F, s)), s); frame(B[bi(s, 'delt')].matrix, sh, W[13].copy(sh).addScaledVector(hd, L.ua), L.ua, zd);
     this.half(bi(s, 'elbow'), bi(s, 'uarm'), bi(s, 'farm'), R.j['elbow' + s], el);
   }
+  /** Frente del brazo sin giro propio: el que tendría llevándolo por el camino corto desde adelante y al costado, con el codo abajo. */
+  private zero(o: V3, d: V3, s: number) { const [, , , F, U, Zc] = this.F, r = T[22].copy(F).multiplyScalar(0.76).addScaledVector(Zc, 0.65 * s), k = d.dot(U) / Math.max(0.02, 1 + r.dot(d)); return o.copy(U).addScaledVector(r.add(d), -k).normalize(); }
+  private roll(d: V3, front: V3, s: number) { const z = this.zero(T[21], d, s), f = proj(T[15], front, d); return Math.atan2(T[16].copy(z).cross(f).dot(d), z.dot(f)); }
+  private half0(o: V3, d: V3, a: number, s: number) { return this.zero(o, d, s).applyAxisAngle(d, a); }
   private leg(s: number, i: number, hip: V3, kn: V3, an: V3, toe: V3, pole: V3, top: number[] | null) {
     const B = this.bones, R = this.rest, F = this.F[0], t = T[8].copy(kn).sub(hip).normalize(), c = T[9].copy(an).sub(kn).normalize(), w = clamp((Math.sqrt(Math.max(0, 1 - t.dot(c) ** 2)) - 0.08) / 0.25, 0, 1), fb = proj(T[10], pole, t).normalize();
     const zt = proj(T[11], T[12].copy(c).negate(), t); if (zt.lengthSq() > 1e-6) zt.normalize(); zt.multiplyScalar(w).addScaledVector(fb, 1 - w).normalize(); const zs = proj(T[13], t, c); if (zs.lengthSq() > 1e-6) zs.normalize(); zs.multiplyScalar(w).addScaledVector(proj(T[12], zt, c).normalize(), 1 - w).normalize();
     frame(B[bi(s, 'thigh')].matrix, hip, kn, L.th, zt); frame(B[bi(s, 'shin')].matrix, kn, an, L.sh, zs); this.half(bi(s, 'kneeH'), bi(s, 'thigh'), bi(s, 'shin'), R.j['knee' + s], kn); this.half(bi(s, 'hipH'), 0, bi(s, 'thigh'), R.j['hip' + s], hip);
     // la punta manda, y el empeine queda mirando hacia la canilla
     const up = proj(T[14], top ? T[15].set(top[3], top[4], top[5]) : T[15].copy(c).negate(), toe); if (up.lengthSq() < 0.02) proj(up, Math.abs(toe.y) > 0.9 ? F : YA, toe); up.normalize(); const side = T[16].copy(toe).cross(up); B[bi(s, 'foot')].matrix.makeBasis(toe, up, side).setPosition(an);
-    const su = T[17].copy(c).negate(), fz = proj(T[18], top ? T[13] : toe, su), q = Q[2].setFromRotationMatrix(B[bi(s, 'foot')].matrix); if (fz.lengthSq() > 0.05) { fz.normalize(); q.slerp(Q[3].setFromRotationMatrix(MT[1].makeBasis(fz, su, T[19].copy(fz).cross(su))), top ? 0.94 : 0.6); } this.socks[i].matrix.compose(an, q, T[20].set(1.05, 1, 1.05)); this.socks[i].matrixWorldNeedsUpdate = true;
+    const su = T[17].copy(c).negate(), fz = proj(T[18], toe, su), l = fz.length(), q = Q[2].setFromRotationMatrix(B[bi(s, 'foot')].matrix); fz.addScaledVector(T[13], Math.max(0, 0.9 - l)); if (fz.lengthSq() > 0.05) { fz.normalize(); q.slerp(Q[3].setFromRotationMatrix(MT[1].makeBasis(fz, su, T[19].copy(fz).cross(su))), 0.6 + 0.34 * clamp((0.8 - l) / 0.5, 0, 1)); } this.socks[i].matrix.compose(an, q, T[20].set(1.05, 1, 1.05)); this.socks[i].matrixWorldNeedsUpdate = true;
   }
 }
 const E = new THREE.Euler();
