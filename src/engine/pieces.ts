@@ -1,6 +1,6 @@
 /* Dibuja los fierros de gear.ts: guarda las mallas y solo las mueve de un cuadro a otro. */
 import * as THREE from 'three';
-import { BAR, EZ, type BarKind, type Mat, type Part } from './gear';
+import { BAR, EZ, KB, type BarKind, type Mat, type Part } from './gear';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), YA = v3(0, 1, 0);
 const A = v3(), B = v3(), C = v3(), M = new THREE.Matrix4();
@@ -21,17 +21,22 @@ const wheel = (r: number, w: number, soft: boolean) => { const b = Math.min(soft
 const PLATE = lathe([[0.16, -0.5], [0.2, -0.5], [0.3, -0.28], [0.74, -0.28], [0.8, -0.5], [0.95, -0.5], [1, -0.36], [1, 0.36], [0.95, 0.5], [0.8, 0.5], [0.74, 0.28], [0.3, 0.28], [0.2, 0.5], [0.16, 0.5]], 64), HUB = lathe([[0.02, -0.56], [0.17, -0.56], [0.19, -0.5], [0.19, 0.5], [0.17, 0.56], [0.02, 0.56]], 40);
 const HEX = (() => { const s = new THREE.Shape(); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 6; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 0.93, Math.sin(a) * 0.93); } s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.86, bevelEnabled: true, bevelSize: 0.07, bevelThickness: 0.07, bevelSegments: 3 }).translate(0, 0, -0.43).rotateX(Math.PI / 2); })();
 
+/** Pesa rusa colgada del origen: bola con la base plana y mango redondo. */
+const bell = (r: number) => { const a: number[][] = [[0.01, -0.93 * r], [0.52 * r, -0.93 * r]]; for (let i = 0; i <= 22; i++) { const t = -1.05 + (i / 22) * (Math.PI / 2 + 1.05); a.push([r * Math.cos(t), Math.max(-0.93 * r, r * Math.sin(t))]); } a[a.length - 1][0] = 0.01; return lathe(a, 44).translate(0, -r - KB, 0); };
+const handleOf = (r: number) => { const w = r * 0.78, b = -KB - 0.32 * r, p = [[-w * 0.72, b], [-w * 0.98, -KB * 0.72], [-w * 0.86, -1.4], [-w * 0.52, 0], [0, 0], [w * 0.52, 0], [w * 0.86, -1.4], [w * 0.98, -KB * 0.72], [w * 0.72, b]].map(q => v3(q[0], q[1], 0)); return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p, false, 'centripetal'), 40, 1.6, 14); };
+
 export type Mats = Record<Mat, THREE.Material>;
 export class Pieces {
   root = new THREE.Group(); private pool: { sig: string; o: THREE.Object3D; far: boolean }[] = []; /** kilos por lado que pide el juego; null = los discos de siempre */ load: number[] | null = null; /** esconde lo que queda fuera del encuadre (para recortar las miniaturas) */ bare = false;
   constructor(private mats: Mats) {}
   private mesh(g: THREE.BufferGeometry, m: THREE.Material, par?: THREE.Object3D) { const x = new THREE.Mesh(g, m); x.castShadow = x.receiveShadow = true; par?.add(x); return x; }
-  private sig(p: Part): string { const n = (x: number) => x.toFixed(1); return p.k + p.m + (p.k === 'box' ? p.s.map(n).join() : p.k === 'disc' ? n(p.r) + ',' + n(p.w) : p.k === 'bar' ? p.t + (this.load ? this.load.join() : '') : p.k === 'db' ? n(p.r) : ''); }
+  private sig(p: Part): string { const n = (x: number) => x.toFixed(1); return p.k + p.m + (p.k === 'box' ? p.s.map(n).join() : p.k === 'disc' ? n(p.r) + ',' + n(p.w) : p.k === 'bar' ? p.t + (this.load ? this.load.join() : '') : p.k === 'db' || p.k === 'kb' ? n(p.r) : ''); }
   private make(p: Part): THREE.Object3D {
     const m = this.mats[p.m]; if (p.k === 'rod') return this.mesh(p.r < 0.7 ? THIN : ROD, m); if (p.k === 'tube') return this.mesh(TUBE, m); if (p.k === 'box') return this.mesh(memo('b' + p.s.map(x => x.toFixed(1)).join(), () => rounded(p.s[0], p.s[1], p.s[2])), m); if (p.k === 'disc') return this.mesh(memo(`w${p.r.toFixed(1)},${p.w.toFixed(1)}${p.m === 'pad'}`, () => wheel(p.r, p.w, p.m === 'pad' || p.m === 'bag')), m);
     const g = new THREE.Group();
     if (p.k === 'plate') { const a = this.mesh(PLATE, m, g), b = this.mesh(HUB, this.mats.steel, g); a.scale.set(p.r, p.w, p.r); b.scale.set(Math.min(p.r, 15), p.w, Math.min(p.r, 15)); }
     if (p.k === 'db') { this.mesh(ROD, this.mats.steel, g).scale.set(1.5, 14, 1.5); for (const s of [-1, 1]) { const q = this.mesh(HEX, m, g); q.scale.set(p.r, 7.2, p.r); q.position.y = s * 9.6; const c = this.mesh(ROD, this.mats.plate2, g); c.scale.set(p.r * 0.45, 0.3, p.r * 0.45); c.position.y = s * 13.35; } }
+    if (p.k === 'kb') { this.mesh(memo('kb' + p.r.toFixed(1), () => bell(p.r)), m, g); this.mesh(memo('kh' + p.r.toFixed(1), () => handleOf(p.r)), this.mats.steel, g); const c = this.mesh(ROD, this.mats.plate, g); c.scale.set(p.r * 0.55, p.r * 2.02, p.r * 0.55); c.rotation.x = Math.PI / 2; c.position.y = -p.r - KB; }
     if (p.k === 'bar') this.barbell(g, p.t);
     return g;
   }
@@ -53,7 +58,7 @@ export class Pieces {
     list.forEach((p, i) => {
       const sig = this.sig(p); let q = this.pool[i]; if (!q || q.sig !== sig) { if (q) this.root.remove(q.o); q = this.pool[i] = { sig, o: this.make(p), far: !!p.far }; this.root.add(q.o); } q.far = !!p.far; const o = q.o; o.visible = !(this.bare && q.far);
       if (p.k === 'rod' || p.k === 'tube') { A.fromArray(p.a); B.fromArray(p.b).sub(A); const l = B.length() || 1e-3; o.position.copy(A).addScaledVector(B, 0.5); B.divideScalar(l); if (p.k === 'rod') { o.quaternion.setFromUnitVectors(YA, B); o.scale.set(p.r, l, p.r); } else { C.fromArray(p.up).addScaledVector(B, -C.dot(B)).normalize(); o.quaternion.setFromRotationMatrix(M.makeBasis(A.crossVectors(B, C), B, C)); o.scale.set(p.w, l, p.d); } return; }
-      o.position.fromArray(p.c); if (p.k === 'box') { A.fromArray(p.x); C.fromArray(p.y); o.quaternion.setFromRotationMatrix(M.makeBasis(A, C, B.crossVectors(A, C))); } else if (p.k === 'bar') { B.fromArray(p.n); C.fromArray(p.e).addScaledVector(B, -C.dot(B)).normalize(); o.quaternion.setFromRotationMatrix(M.makeBasis(C, A.crossVectors(B, C), B)); } else o.quaternion.setFromUnitVectors(YA, B.fromArray(p.n));
+      o.position.fromArray(p.c); if (p.k === 'box') { A.fromArray(p.x); C.fromArray(p.y); o.quaternion.setFromRotationMatrix(M.makeBasis(A, C, B.crossVectors(A, C))); } else if (p.k === 'bar') { B.fromArray(p.n); C.fromArray(p.e).addScaledVector(B, -C.dot(B)).normalize(); o.quaternion.setFromRotationMatrix(M.makeBasis(C, A.crossVectors(B, C), B)); } else if (p.k === 'kb') { A.fromArray(p.n); C.fromArray(p.d).negate(); o.quaternion.setFromRotationMatrix(M.makeBasis(A, C, B.crossVectors(A, C))); } else o.quaternion.setFromUnitVectors(YA, B.fromArray(p.n));
     });
     for (let i = list.length; i < this.pool.length; i++) this.pool[i].o.visible = false;
   }

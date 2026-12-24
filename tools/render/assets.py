@@ -1,17 +1,18 @@
 """Convierte los renders en lo que usa la app: imágenes de ejercicios, encuadres y mapa muscular.
 Uso: python3 tools/render/assets.py carpeta_renders          → todo
-     python3 tools/render/assets.py carpeta_renders --solo   → solo las fotos de ejercicios que haya en la carpeta; lo demás queda igual"""
+     python3 tools/render/assets.py carpeta_renders --solo   → solo las fotos de ejercicios que haya en la carpeta; lo demás queda igual
+     python3 tools/render/assets.py carpeta_renders --mapa   → solo el mapa muscular (después de shots.mjs body)"""
 import sys, glob, os, json, numpy as np, cv2
 from PIL import Image
-R = sys.argv[1]; OUT = 'public/img'; SOLO = '--solo' in sys.argv; crops = json.load(open('src/assets/crops.json')) if SOLO else {}; tot = 0
-for f in sorted(glob.glob(R + '/ex/*.png')):
-    n = os.path.basename(f)[:-4]; im = Image.open(f).convert('RGBA'); im.save(f'{OUT}/ex/{n}.webp', quality=80, method=6, alpha_quality=80); tot += os.path.getsize(f'{OUT}/ex/{n}.webp')
+R = sys.argv[1]; OUT = 'public/img'; SOLO = '--solo' in sys.argv; MAPA = '--mapa' in sys.argv; crops = json.load(open('src/assets/crops.json')) if SOLO or MAPA else {}; tot = 0
+for f in [] if MAPA else sorted(glob.glob(R + '/ex/*.png')):
+    n = os.path.basename(f)[:-4]; im = Image.open(f).convert('RGBA'); im.save(f'{OUT}/ex/{n}.webp', quality=76, method=6, alpha_quality=78); tot += os.path.getsize(f'{OUT}/ex/{n}.webp')
     q = R + f'/solo/{n}.png'; a = np.array(Image.open(q).convert('RGBA') if os.path.exists(q) else im)[..., 3]; S = a.shape[0]   # la miniatura se recorta sin las columnas del fondo
     m = cv2.morphologyEx((a > 220).astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))); y, x = np.where(m); x0, x1, y0, y1 = x.min(), x.max(), y.min(), y.max(); s = max(x1 - x0, y1 - y0) * 1.08; cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     crops[n] = [round((cx - s / 2) / S * 100, 1), round((cy - s / 2) / S * 100, 1), round(s / S * 100, 1)]   # izquierda, arriba y lado, en % de la imagen
 print(len(crops), 'imágenes', tot // 1024, 'KB')
 if SOLO: json.dump(crops, open('src/assets/crops.json', 'w'), separators=(',', ':')); sys.exit()
-MUS = 'pecho_sup pecho_med serrato recto_abd oblicuos dorsal espalda_media trap_sup trap_med trap_inf lumbar gluteo_mayor gluteo_medio tfl delt_ant delt_lat delt_post biceps braquial tri_larga tri_lat braquiorradial flexores extensores recto_fem vasto_ext vasto_int aductores isquio_lat isquio_med gemelos soleo tibial'.split()
+MUS = 'pecho_sup pecho_med serrato recto_abd oblicuos dorsal espalda_media trap_sup trap_med trap_inf lumbar gluteo_mayor gluteo_medio tfl delt_ant delt_lat delt_post biceps braquial tri_larga tri_lat braquiorradial flexores extensores recto_fem vasto_ext vasto_int aductores isquio_lat isquio_med gemelos soleo tibial cuello_ant cuello_post'.split()
 X0, X1, Y0, Y1 = 40, 600, 40, 1200; body = {'w': X1 - X0, 'h': Y1 - Y0}
 for v in ('front', 'back'):
     im = np.array(Image.open(f'{R}/body/{v}.png').convert('RGBA')).astype(np.float32) / 255; rgb = im[..., :3]; L = rgb @ np.array([.3, .59, .11], np.float32)

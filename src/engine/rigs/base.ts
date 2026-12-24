@@ -14,7 +14,7 @@ export interface Rig {
   /** cómo van las manos: [derecha, izquierda] */ hand?: Hand | [Hand, Hand];
   /** cuánto se levanta el piso por la colchoneta */ mat?: number;
   /** cuerpo y piezas en el momento `u` (ver phaseAt) */ at(u: number, e: Env): Shot;
-  /** para la prueba de física: peso que mueve, en kilos y dónde; y si está de pie sin apoyo */ kg?: (s: Shot) => number[][]; stand?: 1; /** contactos esperados o revisiones que no aplican */ skip?: string[];
+  /** para la prueba de física: peso que mueve, en kilos y dónde; y si está de pie sin apoyo */ kg?: (s: Shot) => number[][]; stand?: 1; /** revisiones que no aplican: mano, cuerpo, quieto, peso, pista (el piso se mueve con el pie) */ skip?: string[];
 }
 export const STILL: Env = { load: null, tilt: 0 };
 /** Derecha e izquierda a la vez: `s` = 1 a la derecha, -1 a la izquierda. */

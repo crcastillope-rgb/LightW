@@ -2,10 +2,11 @@
 // a = c: indicación de cada fase, d: segundos, hold: pausas (al partir y al llegar), dn: la primera fase baja el peso,
 //     seq: más de dos fases seguidas, cyc: ciclo continuo, kp: momento de la foto fija (0 a 1).
 import { MOB, MOB_ROLES } from './mobility';
+import { MORE, MORE_ROLES } from './more';
 
 /* ---- biblioteca ---- */
-const MUS={pecho:'Pecho',espalda:'Dorsales',trapecio:'Trapecio',lumbar:'Zona lumbar',hombro:'Hombros',biceps:'Bíceps',triceps:'Tríceps',antebrazo:'Antebrazos',abdomen:'Abdomen',cuadriceps:'Cuádriceps',femoral:'Femorales',gluteo:'Glúteos',pantorrilla:'Pantorrillas',aductor:'Aductores',abductor:'Abductores'};
-const GRP={pecho:'Pecho',espalda:'Espalda',hombros:'Hombros',brazos:'Brazos',piernas:'Piernas',core:'Core',movilidad:'Movilidad',cardio:'Cardio',otro:'Otros'};
+const MUS={pecho:'Pecho',espalda:'Dorsales',trapecio:'Trapecio',cuello:'Cuello',lumbar:'Zona lumbar',hombro:'Hombros',biceps:'Bíceps',triceps:'Tríceps',antebrazo:'Antebrazos',abdomen:'Abdomen',cuadriceps:'Cuádriceps',femoral:'Femorales',gluteo:'Glúteos',pantorrilla:'Pantorrillas',aductor:'Aductores',abductor:'Abductores'};
+const GRP={pecho:'Pecho',espalda:'Espalda',hombros:'Hombros',brazos:'Brazos',piernas:'Piernas',core:'Core',cuello:'Cuello',movilidad:'Movilidad',cardio:'Cardio',otro:'Otros'};
 const EX=[
 {id:'bench',n:'Press de banca con barra',g:'pecho',q:'Barra',m:['pecho'],m2:['triceps','hombro'],
  al:['press de banca (barra)','bench press (barbell)','bench press','barbell bench press','press de banca (barra)','press de banca','press banca','press plano'],
@@ -53,7 +54,7 @@ const EX=[
  s:['De pie, barra apoyada en la parte alta del pecho y manos al ancho de hombros.','Aprieta glúteos y abdomen.','Empuja la barra hacia arriba moviendo la cabeza un poco atrás.','Termina con la barra sobre la cabeza y baja controlado.'],
  e:['Arquear mucho la espalda baja.','Empujar la barra hacia adelante en vez de hacia arriba.']},
 {id:'db_shoulder',n:'Press de hombros con mancuernas',g:'hombros',q:'Mancuernas',m:['hombro'],m2:['triceps'],
- al:['press de hombros (mancuerna)','shoulder press (dumbbell)','seated overhead press (dumbbell)','dumbbell shoulder press','overhead press (dumbbell)','press de hombros (mancuerna)','press de hombro con mancuernas','press arnold'],
+ al:['press de hombros (mancuerna)','shoulder press (dumbbell)','seated overhead press (dumbbell)','dumbbell shoulder press','overhead press (dumbbell)','press de hombros (mancuerna)','press de hombro con mancuernas'],
  a:{c:['Empuja las mancuernas hacia arriba','Baja lento hasta las orejas'],d:[1.1,1.5]},
  s:['Siéntate con la espalda apoyada y las mancuernas a la altura de las orejas.','Empuja hacia arriba hasta casi estirar los brazos.','Baja lento hasta la posición inicial.'],
  e:['Bajar muy poco el peso.','Despegar la espalda del respaldo.']},
@@ -73,7 +74,7 @@ const EX=[
  s:['Polea a la altura de la cara; toma la cuerda con ambas manos.','Tira hacia tu cara separando las manos y con los codos altos.','Aprieta atrás un segundo y vuelve lento.'],
  e:['Usar demasiado peso y tirar con la espalda baja.','Bajar los codos.']},
 {id:'shrug',n:'Encogimientos de hombros',g:'hombros',q:'Mancuernas',m:['trapecio'],m2:[],
- al:['encogimiento de hombros (mancuerna)','encogimiento de hombros (barra)','shrug (dumbbell)','dumbbell shrug','shrug (barbell)','shrug','encogimientos','encogimiento de hombros'],
+ al:['encogimiento de hombros (mancuerna)','shrug (dumbbell)','dumbbell shrug','shrug','encogimientos','encogimiento de hombros'],
  a:{c:['Sube los hombros hacia las orejas','Baja lento'],d:[.8,1.2],hold:[.4,.6]},
  s:['De pie, mancuernas a los lados y brazos estirados.','Sube los hombros hacia las orejas.','Mantén un segundo y baja lento.'],
  e:['Girar los hombros en círculos.','Doblar los codos.']},
@@ -88,12 +89,12 @@ const EX=[
  s:['Acostado, barra sobre el pecho con los brazos estirados.','Dobla solo los codos bajando la barra hacia la frente.','Estira los brazos sin mover los codos.'],
  e:['Abrir los codos hacia los lados.','Mover los hombros en vez de solo los codos.']},
 {id:'overhead_ext',n:'Extensión de tríceps sobre la cabeza',g:'brazos',q:'Mancuerna',m:['triceps'],m2:[],
- al:['overhead triceps extension (dumbbell)','triceps extension (dumbbell)','overhead triceps extension (cable)','overhead triceps extension','extensión de tríceps sobre la cabeza','copa','tríceps copa'],
+ al:['overhead triceps extension (dumbbell)','triceps extension (dumbbell)','overhead triceps extension','extensión de tríceps sobre la cabeza','copa','tríceps copa'],
  a:{c:['Estira los brazos hacia arriba','Baja la mancuerna detrás de la cabeza'],d:[1.1,1.5]},
  s:['Toma una mancuerna con ambas manos sobre la cabeza.','Baja la mancuerna detrás de la cabeza doblando los codos.','Estira los brazos hacia arriba.'],
  e:['Abrir mucho los codos.','Arquear la espalda baja.']},
 {id:'bb_curl',n:'Curl de bíceps con barra',g:'brazos',q:'Barra',m:['biceps'],m2:['antebrazo'],
- al:['curl de biceps (barra)','bicep curl (barbell)','barbell curl','biceps curl (barbell)','ez bar biceps curl','curl de bíceps (barra)','curl con barra','curl de biceps con barra'],
+ al:['curl de biceps (barra)','bicep curl (barbell)','barbell curl','biceps curl (barbell)','curl de bíceps (barra)','curl con barra','curl de biceps con barra'],
  a:{c:['Sube la barra doblando solo los codos','Baja lento hasta estirar'],d:[1,1.5]},
  s:['De pie, barra con las palmas hacia adelante y codos pegados al cuerpo.','Sube la barra doblando solo los codos.','Baja lento hasta estirar los brazos.'],
  e:['Balancear la espalda.','Adelantar los codos al subir.']},
@@ -108,7 +109,7 @@ const EX=[
  s:['Ajusta el respaldo entre 45° y 60° y apoya la espalda y la cabeza.','Deja caer los brazos rectos hacia el piso, por detrás del cuerpo, con las palmas hacia adelante.','Sube doblando solo los codos: el brazo queda quieto, apuntando al piso.','Baja lento hasta estirar del todo, que ahí el bíceps trabaja estirado.'],
  e:['Llevar los codos hacia adelante al subir: pierdes el estiramiento.','Despegar los hombros o la espalda del banco.','Usar el mismo peso que de pie: acá se levanta menos.']},
 {id:'hammer',n:'Curl martillo',g:'brazos',q:'Mancuernas',m:['biceps','antebrazo'],m2:[],
- al:['curl martillo (mancuerna)','hammer curl (dumbbell)','hammer curl','hammer curl (cable)','curl martillo'],
+ al:['curl martillo (mancuerna)','hammer curl (dumbbell)','hammer curl','curl martillo'],
  a:{c:['Sube sin girar las muñecas','Baja lento'],d:[1,1.5]},
  s:['Mancuernas a los lados con las palmas mirándose.','Sube sin girar las muñecas.','Baja lento.'],
  e:['Balancear el cuerpo.','Subir los codos.']},
@@ -118,7 +119,7 @@ const EX=[
  s:['Apoya la parte de atrás de los brazos en el cojín.','Sube la barra doblando los codos.','Baja lento casi hasta estirar, sin soltar la tensión.'],
  e:['Despegar los brazos del cojín.','Estirar de golpe abajo.']},
 {id:'pullup',n:'Dominadas',g:'espalda',q:'Barra fija',ty:'bw',m:['espalda'],m2:['biceps','antebrazo'],
- al:['dominada (asistida)','pull up','pull-up','pullup','pull ups','chin up','dominadas','dominada'],
+ al:['pull up','pull-up','pullup','pull ups','dominadas','dominada'],
  a:{c:['Sube hasta pasar la barbilla sobre la barra','Baja lento hasta estirar los brazos'],d:[1.3,1.6]},
  s:['Cuélgate con las manos un poco más anchas que los hombros.','Tira llevando los codos hacia abajo hasta pasar la barbilla sobre la barra.','Baja lento hasta estirar los brazos.'],
  e:['Balancearte o patear.','Subir solo a medias.']},
@@ -158,7 +159,7 @@ const EX=[
  s:['Espalda apoyada y pies al ancho de hombros en la plataforma.','Baja el peso doblando las rodillas hacia el pecho.','Empuja sin bloquear las rodillas arriba.'],
  e:['Despegar la cadera del asiento abajo.','Bloquear las rodillas.']},
 {id:'rdl',n:'Peso muerto rumano',g:'piernas',q:'Barra',m:['femoral','gluteo'],m2:['lumbar'],
- al:['peso muerto rumano (barra)','peso muerto rumano (mancuerna)','romanian deadlift (barbell)','romanian deadlift (dumbbell)','romanian deadlift','stiff leg deadlift','rdl','peso muerto rumano','peso muerto piernas rígidas'],
+ al:['peso muerto rumano (barra)','romanian deadlift (barbell)','romanian deadlift','stiff leg deadlift','rdl','peso muerto rumano','peso muerto piernas rígidas'],
  a:{dn:1,c:['Lleva la cadera atrás con la espalda recta','Aprieta glúteos y vuelve arriba'],d:[1.8,1.2]},
  s:['De pie con la barra y las rodillas un poco flexionadas.','Lleva la cadera atrás bajando la barra pegada a las piernas.','Baja hasta sentir estirar los femorales, con la espalda recta.','Vuelve arriba apretando glúteos.'],
  e:['Doblar mucho las rodillas: se vuelve una sentadilla.','Redondear la espalda.']},
@@ -178,7 +179,7 @@ const EX=[
  s:['Siéntate con la espalda apoyada y el rodillo sobre los tobillos.','Estira las piernas hasta arriba.','Baja lento.'],
  e:['Levantar la cadera del asiento.','Bajar de golpe.']},
 {id:'legcurl',n:'Curl femoral tumbado',g:'piernas',q:'Máquina',m:['femoral'],m2:['pantorrilla'],
- al:['curl de piernas acostado (maquina)','curl de piernas acostado','lying leg curl (machine)','seated leg curl (machine)','leg curl','leg curl (machine)','curl femoral','femoral acostado','curl femoral tumbado'],
+ al:['curl de piernas acostado (maquina)','curl de piernas acostado','lying leg curl (machine)','leg curl','leg curl (machine)','curl femoral','femoral acostado','curl femoral tumbado'],
  a:{c:['Lleva los talones hacia los glúteos','Baja lento'],d:[1,1.5]},
  s:['Acuéstate boca abajo con el rodillo detrás de los tobillos.','Dobla las rodillas llevando los talones hacia los glúteos.','Baja lento.'],
  e:['Levantar la cadera del banco.','Usar impulso.']},
@@ -188,7 +189,7 @@ const EX=[
  s:['Apoya la parte alta de la espalda en un banco y la barra sobre la cadera.','Pies firmes al ancho de la cadera.','Sube la cadera hasta que el cuerpo quede recto de hombros a rodillas.','Aprieta glúteos arriba y baja controlado.'],
  e:['Arquear la espalda baja arriba.','Empujar con las puntas de los pies.']},
 {id:'calf',n:'Elevación de talones',g:'piernas',q:'Mancuernas o máquina',m:['pantorrilla'],m2:[],
- al:['elevacion de gemelos a una pierna (barra)','elevacion de gemelos (maquina)','elevacion de gemelos de pie','standing calf raise','calf raise','calf raise (machine)','standing calf raise (machine)','seated calf raise','elevación de talones','gemelos','pantorrillas'],
+ al:['elevacion de gemelos a una pierna (barra)','elevacion de gemelos (maquina)','elevacion de gemelos de pie','standing calf raise','calf raise','calf raise (machine)','standing calf raise (machine)','elevación de talones','gemelos','pantorrillas'],
  a:{c:['Sube lo más alto que puedas','Baja hasta estirar los talones'],d:[.9,1.3],hold:[.4,.6]},
  s:['Párate con las puntas de los pies en un escalón.','Baja los talones hasta sentir el estiramiento.','Sube lo más alto que puedas y mantén un segundo.'],
  e:['Rebotar abajo.','Hacer un movimiento muy corto.']},
@@ -208,7 +209,7 @@ const EX=[
  s:['Tobillera en la polea baja y sujétate de la máquina.','Lleva la pierna hacia atrás apretando el glúteo.','Vuelve lento sin tocar el suelo.'],
  e:['Arquear la espalda baja.','Balancear la pierna.']},
 {id:'crunch',n:'Abdominales (crunch)',g:'core',q:'Peso corporal',ty:'bw',m:['abdomen'],m2:[],
- al:['abdominales','crunch','crunches','crunch (machine)','abdominales','crunch abdominal','abdominal'],
+ al:['abdominales','crunch','crunches','abdominales','crunch abdominal','abdominal'],
  a:{c:['Sube los hombros apretando el abdomen','Baja lento sin soltar la tensión'],d:[1,1.3]},
  s:['Acuéstate con las rodillas dobladas y los pies en el suelo.','Sube los hombros del suelo apretando el abdomen.','Baja lento sin soltar la tensión.'],
  e:['Tirar del cuello con las manos.','Subir con impulso.']},
@@ -247,7 +248,7 @@ EX.push(
  s:['Apoya el pecho en un banco inclinado a unos 30–45°.','Deja colgar las mancuernas con los brazos estirados.','Tira llevando los codos hacia atrás y aprieta la espalda.','Baja lento hasta estirar los brazos.'],
  e:['Despegar el pecho del banco.','Tirar con impulso.']},
 {id:'tbar_cs',n:'Remo en T con apoyo de pecho',g:'espalda',q:'Máquina',m:['espalda'],m2:['biceps','trapecio'],
- al:['remo en t con apoyo de pecho','chest supported t bar row','t bar row','remo en t'],
+ al:['remo en t con apoyo de pecho','chest supported t bar row'],
  a:{c:['Tira llevando los codos hacia atrás','Baja lento estirando los brazos'],d:[1,1.4]},s:ROWS,e:['Despegar el pecho del apoyo.','Encoger los hombros.']},
 {id:'iso_low_row',n:'Remo bajo iso-lateral (máquina)',g:'espalda',q:'Máquina',m:['espalda'],m2:['biceps','trapecio'],
  al:['remo bajo iso-lateral','remo bajo iso lateral','iso-lateral low row','iso lateral low row'],
@@ -396,6 +397,6 @@ const ROLES3={
  run:{m:['cuadriceps','gemelos','soleo'],m2:['gluteo_mayor','femoral'],m3:['abdomen','gluteo_medio']},
  stair:{m:['cuadriceps','gluteo_mayor'],m2:['gemelos','soleo','femoral'],m3:['abdomen','gluteo_medio']},
  boxing:{m:['delt_ant'],m2:['triceps','pecho_sup','serrato','oblicuos'],m3:['abdomen','gemelos']}};
-EX.push(...MOB); Object.assign(ROLES3, MOB_ROLES);
+EX.push(...MORE, ...MOB); Object.assign(ROLES3, MORE_ROLES, MOB_ROLES);
 for (const e of EX) if (ROLES3[e.id]) e.r3 = ROLES3[e.id];
 export { EX, MUS, GRP };

@@ -7,7 +7,7 @@ import { RIGS, STILL } from '../src/engine/rigs';
 import { lab } from './fisica';
 
 /** Cuelgan o se sostienen solo de las manos, o pisan un escalón. */
-const FIJA = new Set(['pullup', 'pullup_w', 'leg_raise', 'knee_raise', 'dips', 'calf', 'stair', 'run']);
+const FIJA = new Set(['pullup', 'pullup_w', 'chinup', 'assisted_pullup', 'dead_hang', 'leg_raise', 'knee_raise', 'dips', 'calf', 'stair', 'run', 'walk', 'elliptical']);
 const L = lab(await import(new URL('../../public/athlete.js', import.meta.url).href));
 test('cada ejercicio tiene su movimiento armado', () => { for (const e of EX) assert.ok(RIGS[e.id], e.id); assert.equal(new Set(EX.map((e: any) => e.id)).size, EX.length); });
 test('el ciclo cierra: el final calza con el principio', () => {
@@ -16,7 +16,8 @@ test('el ciclo cierra: el final calza con el principio', () => {
 });
 for (const e of EX) test(`física: ${e.id}`, () => {
   const r = L.audit(e.id, e.a, { fast: true }), rig = RIGS[e.id], skip = rig.skip || [], ok = (c: boolean, m: string) => assert.ok(c, `${e.id}: ${m}`), open = String(rig.hand).includes('open');
-  ok(r.giro <= 10, `algo se da vuelta de golpe: ${r.giroEn}, ${r.giro.toFixed(0)}° entre dos cuadros`);
+  // 10° entre dos cuadros en un ciclo de 3,6 s; en los más largos cada cuadro dura más
+  ok(r.giro <= Math.max(10, timeline(e.a).T / 0.36), `algo se da vuelta de golpe: ${r.giroEn}, ${r.giro.toFixed(0)}° entre dos cuadros`);
   ok(r.corto <= 0.05, `no alcanza por ${r.corto.toFixed(1)} cm: ${r.cortoEn}`);
   ok(r.duro <= 0.8, `atraviesa un fierro ${r.duro.toFixed(1)} cm: ${r.duroEn}`);
   ok(r.blando <= 3.6, `se hunde ${r.blando.toFixed(1)} cm: ${r.blandoEn}`);
@@ -26,6 +27,6 @@ for (const e of EX) test(`física: ${e.id}`, () => {
   if (!skip.includes('quieto')) ok(r.mueve >= 4, 'no se mueve');
   if (rig.stand) ok(r.peso[0] >= -4 && r.peso[1] <= 14 && r.peso[2] <= 6, `se caería: el peso queda entre ${r.peso[0].toFixed(1)} y ${r.peso[1].toFixed(1)} cm del tobillo`);
   ok(r.piso < 1.2 || r.suela < 1.2 || Object.values(r.toca).some(x => x < 0.6) || FIJA.has(e.id), 'flota: no se apoya en nada');
-  ok(r.resbala <= 1, `un pie plantado resbala ${r.resbala.toFixed(1)} cm`);
+  if (!skip.includes('pista')) ok(r.resbala <= 1, `un pie plantado resbala ${r.resbala.toFixed(1)} cm`);
   ok(r.ang.muneca <= (open ? 92 : 65) && r.ang.codo >= 28 && r.ang.rodilla >= 32, `articulación forzada: muñeca ${r.ang.muneca.toFixed(0)}°, codo ${r.ang.codo.toFixed(0)}°, rodilla ${r.ang.rodilla.toFixed(0)}°`);
 });

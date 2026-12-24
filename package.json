@@ -1,6 +1,6 @@
 {
   "name": "lightw",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "description": "LightW: registro de gimnasio con metas, descanso, progreso y maniquí 3D",
   "scripts": {
     "build": "node build.mjs",
