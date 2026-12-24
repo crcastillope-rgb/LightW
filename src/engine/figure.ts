@@ -7,6 +7,7 @@ import { GROUP } from './muscles';
 import { loadAthlete, mirror, type Athlete } from './athlete';
 import { bi, Poser, restOf, SPINE, spined, type Rest } from './poser';
 import { Pieces, type Mats } from './pieces';
+import type { Pose } from './freepose';
 import { RIGS, type Env, type Hand, type Rig } from './rigs';
 import { bend, bendable } from './shoe';
 
@@ -15,6 +16,8 @@ export interface FigureExercise { id: string; a: Anim; roles: Roles }
 export interface FigureOptions { base: string; onReady?: (e?: unknown) => void; maxDpr?: number; colors?: Partial<typeof COLORS>; /** colores de zapatillas, muñequeras y máquinas */ mats?: Record<string, string>; floor?: boolean }
 export const COLORS = { base: '#d5cede', main: '#ff4d5e', help: '#ff9aa6', hold: '#a98bff' };
 
+/** Otro cuerpo con las mismas medidas que ocupa el lugar del maniquí: en los juegos, el personaje con su skin. */
+export interface Guest { root: THREE.Object3D; set(P: Pose): void; live(dt: number): void; grip(k: Hand): void; paint(r: Roles): void }
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), YA = v3(0, 1, 0), RAD = Math.PI / 180, clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
 export function createFigure(canvas: HTMLCanvasElement, opt: FigureOptions) {
@@ -66,14 +69,14 @@ vec4 roleTex(vec2 uv){ vec2 p=uv*vec2(textureSize(uIds,0))-0.5; ivec2 i=ivec2(fl
       part(band, M.band, h); shoes[i] = [part(bendable(flip(A.geo.shoe_upper, 2)), M.shoe, f), part(bendable(flip(A.geo.shoe_sole, 2)), M.sole, f)];
       const sock = new THREE.Mesh(flip(A.geo.shoe_sock, 2), M.sock); sock.castShadow = sock.receiveShadow = true; sock.frustumCulled = false; sock.matrixAutoUpdate = false; fig.add(sock); socks.push(sock);
     });
-    poser = new Poser(bones, rest, socks); fig.visible = true;
+    poser = new Poser(bones, rest, socks); fig.visible = !guest;
   }
 
   // ---- estado del ejercicio ----
-  let A: Anim | null = null, rig: Rig | null = null, th = 0.6, ph = 1.2, th0 = 0.6, ph0 = 1.2, dist = 420, goal = 420, vth = 0, PTS: THREE.Vector3[] = []; const env: Env = { load: null, tilt: 0 }, target = v3(0, 90, 0), gym = new Pieces(M as unknown as Mats); S.add(gym.root);
+  let guest: Guest | null = null, A: Anim | null = null, rig: Rig | null = null, th = 0.6, ph = 1.2, th0 = 0.6, ph0 = 1.2, dist = 420, goal = 420, vth = 0, PTS: THREE.Vector3[] = []; const env: Env = { load: null, tilt: 0 }, target = v3(0, 90, 0), gym = new Pieces(M as unknown as Mats); S.add(gym.root);
   /** Coloca el cuerpo y los implementos en la fase 0–1. */
   function pose(phase: number) {
-    const s = rig!.at(phaseAt(A!, phase).u, env); poser.set(s.P); gym.set(s.G); shoes.forEach((l, i) => l.forEach(m => bend(m, poser.at.bend[i]))); for (const b of bones) b.matrixWorldNeedsUpdate = true;
+    const s = rig!.at(phaseAt(A!, phase).u, env); guest?.set(s.P); poser.set(s.P); gym.set(s.G); shoes.forEach((l, i) => l.forEach(m => bend(m, poser.at.bend[i]))); for (const b of bones) b.matrixWorldNeedsUpdate = true;
   }
 
   // ---- cámara ----
@@ -92,6 +95,7 @@ vec4 roleTex(vec2 uv){ vec2 p=uv*vec2(textureSize(uIds,0))-0.5; ivec2 i=ivec2(fl
       pose(i / 10); S.updateMatrixWorld(true); const n = body.geometry.attributes.position.count; for (let k = 0; k < n; k += 97) { body.getVertexPosition(k, q); PTS.push(q.clone()); box.expandByPoint(q); }
       for (const g of [...gym.near, ...[1, -1].flatMap(s => [bones[bi(s, 'foot')], bones[bi(s, 'hand')]])]) g.traverseVisible(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.boundingBox || m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox!; for (let k = 0; k < 8; k++) { q.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).applyMatrix4(m.matrixWorld); PTS.push(q.clone()); box.expandByPoint(q); } });
     }
+    if (guest) for (const s of [-1, 1]) { q.set(target.x, box.max.y + 16, s * 14); PTS.push(q.clone()); box.expandByPoint(q); }
     box.getCenter(target);
   }
   let drag: { x: number; y: number; t: number } | null = null; canvas.style.touchAction = 'pan-y';
@@ -107,7 +111,7 @@ vec4 roleTex(vec2 uv){ vec2 p=uv*vec2(textureSize(uIds,0))-0.5; ivec2 i=ivec2(fl
   let cur: FigureExercise | null = null, ready = false, act = 0, dead = false;
   function apply() {
     const ex = cur!; A = ex.a; rig = RIGS[ex.id] || RIGS.body; gym.clear(); floor.position.y = -(rig.mat || 0); const h = rig.hand || 'grip', kind = (i: number): Hand => (Array.isArray(h) ? h[i] : h); for (const k in hands) hands[k].visible = k === kind(k.endsWith('-1') ? 1 : 0) + (k.endsWith('-1') ? '-1' : '1');
-    th = th0 = rig.cam[0] * RAD; ph = ph0 = rig.cam[1] * RAD; vth = 0; paint(ex.roles); pal.value.forEach((c, i) => c.copy(palTo[i])); size(); scan(); pose(0); dist = goal = need(); place();
+    th = th0 = rig.cam[0] * RAD; ph = ph0 = rig.cam[1] * RAD; vth = 0; paint(ex.roles); if (guest) { guest.grip(kind(0)); guest.paint(ex.roles); } pal.value.forEach((c, i) => c.copy(palTo[i])); size(); scan(); pose(0); dist = goal = need(); place();
   }
   loadAthlete(opt.base).then(a => { if (dead) return; build(a); ready = true; if (cur) apply(); opt.onReady?.(); }).catch(e => opt.onReady?.(e));
 
@@ -118,11 +122,13 @@ vec4 roleTex(vec2 uv){ vec2 p=uv*vec2(textureSize(uIds,0))-0.5; ivec2 i=ivec2(fl
       if (!ready || !A) return; if (size()) dist = goal = need(); if (!drag && Math.abs(vth) > 1e-4) { th += vth; vth *= Math.exp(-dt * 4.5); goal = need(); } dist += (goal - dist) * Math.min(1, dt * 8);
       const T = timeline(A); let q = (((phase % 1) + 1) % 1) * T.T, d = 0.4; for (const s of T.S) { if (q <= s.dur) { d = s.dir == null ? 0.6 : s.dir !== 0 ? 0.45 + 0.55 * Math.sin((q / s.dur) * Math.PI) : 0.5; break; } q -= s.dur; } act += (d - act) * Math.min(1, dt * 6);
       for (let i = 0; i < idx.length; i++) { pal.value[i].lerp(palTo[i], Math.min(1, dt * 7)); glow.value[i] = roleOf[i] === 1 ? 0.12 + act * 0.3 : roleOf[i] === 2 ? 0.05 + act * 0.1 : 0; }
-      place(); pose(phase); R.render(S, cam);
+      place(); pose(phase); guest?.live(dt); R.render(S, cam);
     },
     /** Para los juegos: discos por lado (null = los de siempre) e inclinación de la barra en radianes. */
     load(side: number[] | null) { gym.load = env.load = side; },
     tilt(a: number) { env.tilt = a; },
+    /** Cambia el maniquí por otro cuerpo; null = el de siempre. */
+    guest(g: Guest | null) { if (g === guest) return; if (guest) S.remove(guest.root); guest = g; fig.visible = ready && !g; if (g) S.add(g.root); if (ready && cur) apply(); },
     roles(r: Roles) { if (ready) paint(r); },
     reset() { const w = (a: number) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; th = th0 + w(th - th0); vth = 0; const a = th, b = ph, t0 = performance.now(), go = (n: number) => { const k = clamp((n - t0) / 420, 0, 1), e = 1 - (1 - k) ** 3; th = a + (th0 - a) * e; ph = b + (ph0 - b) * e; goal = need(); if (k < 1 && !dead && !drag) requestAnimationFrame(go); }; requestAnimationFrame(go); },
     /** Cámara en ángulos absolutos, para revisar y para el mapa muscular: 0 = de lado, π/2 = de frente. */

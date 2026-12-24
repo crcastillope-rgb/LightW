@@ -4,7 +4,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { ComponentChildren } from 'preact';
 import { isWork } from '../core/stats';
 import type { GameId, Live, RestLog } from '../core/types';
-import { clock } from '../core/util';
+import { encode } from '../core/skins';
+import { clock, plural } from '../core/util';
+import { pending, skin } from '../data/persona';
+import { openSkins } from '../screens/skins';
 import { editLive, ex, live, patchGames, profile, sideOf, sideText } from '../data/store';
 import { ghost, missing, nextSet, setTag, setText } from '../data/session';
 import { hush, wakeAudio } from '../ui/device';
@@ -16,7 +19,8 @@ import { Arena } from './arena';
 import { retoOf, retoOk } from './retos';
 import { Ritmo } from './ritmo';
 import { setSound, sfx, sound, wake } from './sfx';
-import { GRACE, READY, type Next, type Stats } from './types';
+import { platesOf } from '../core/motiva';
+import { READY, type Next, type Stats } from './types';
 
 export const GAMES: Record<GameId, { name: string; text: string; how: string; unit: string }> = {
   corre: { name: 'Corre', text: 'Corre hasta tu próxima serie.', how: 'Desliza para cambiar de carril, saltar y barrerte.', unit: ' puntos' },
@@ -27,10 +31,6 @@ type Phase = 'menu' | 'play' | 'gente' | 'ready' | 'go';
 const num = (n: number) => Math.round(n || 0).toLocaleString('es-CL');
 /** Con menos que esto no alcanza a pasar nada: se va directo a preparar la serie. */
 export const SHORT = READY + 12;
-/** Discos que sumas al volver a tiempo: un par por descanso, dos si además cumpliste el reto. */
-export const platesOf = (l: RestLog[] = []) => l.reduce((n, r) => n + (r.late <= GRACE ? (r.reto ? 2 : 1) : 0), 0);
-export const onTime = (l: RestLog[] = []) => l.filter(r => r.late <= GRACE).length;
-
 /** La serie que viene después del descanso en curso. */
 export function nextOf(l: Live | null): Next | null {
   const r = l?.rest; if (!l || !r) return null; const q = nextSet(l, r.i, r.j); if (!q) return null; const it = l.items[q[0]], e = ex(it.ex), s = it.sets[q[1]], v: any = { kind: s.kind }; for (const f of ['kg', 'reps', 'secs', 'mins', 'km'] as const) v[f] = s[f] ?? ghost(it, q[1], f);
@@ -67,9 +67,9 @@ function Rest({ mode = 'juego', wall, onDone }: RestOptions) {
   const loop = useRef<FigureControl>({ play: true, speed: 1, scrub: null, load: null }); /* la barra lleva los mismos discos que vas a poner tú */ loop.current.load = nx.side; const val = st ? reto.read(st) : 0, on = phase === 'menu' || phase === 'play';
   const props = { next: nx, demo: phase !== 'play', idle: !on, left: () => (R.current.end - Date.now()) / 1000 - READY, span: span.current, best, level: log.filter(x => x.g === game).length, teach: !G.seen.includes(game), onStats, pop };
   return <div class="jg" data-f={phase} data-g={game}>
-    {mode === 'juego' && first !== 'ready' && <div class={'jg-st' + (on ? '' : ' off')}><Sun game={game} run={phase === 'play' ? span.current : 0} />{game === 'ritmo' ? <Ritmo key="r" {...props} /> : <Arena key={game} kind={game} {...props} />}</div>}
+    {mode === 'juego' && first !== 'ready' && <div class={'jg-st' + (on ? '' : ' off')}><Sun game={game} run={phase === 'play' ? span.current : 0} />{game === 'ritmo' ? <Ritmo key={'r' + encode(skin.value)} {...props} /> : <Arena key={game} kind={game} {...props} />}</div>}
     {phase === 'menu' && <><header class="jg-h"><IconButton icon="down" label="Volver al entreno" class="jg-so" onClick={() => close(layer!)} /><Segments value={game} options={(Object.keys(GAMES) as GameId[]).map(k => [k, GAMES[k].name])} onChange={v => { setGame(v); setSt(null); }} label="Juego" /><button type="button" class="jg-so" aria-label={sound.value ? 'Quitar el sonido' : 'Poner el sonido'} aria-pressed={sound.value} onClick={() => { setSound(!sound.value); sfx.up(); }}><Speaker on={sound.value} /></button></header>
-      <div class="jg-m"><h1>{g.text}</h1><p>{g.how}</p>{best > 0 && <p class="jg-re"><Icon n="trophy" s={20} />Tu récord: {num(best)}{g.unit}</p>}<Switch label="Abrir solo en cada descanso" on={G.auto} onChange={auto => patchGames({ auto })} /><Button kind="main" big wide onClick={start}>Jugar, quedan {clock(Math.max(0, left))}</Button></div></>}
+      <div class="jg-m"><h1>{g.text}</h1><p>{g.how}</p>{best > 0 && <p class="jg-re"><Icon n="trophy" s={20} />Tu récord: {num(best)}{g.unit}</p>}<button type="button" class="jg-vs" onClick={() => openSkins()}><Icon n="percha" s={24} /><span><b>{skin.value.name}</b><small>{pending.value ? plural(pending.value, 'pieza nueva por elegir', 'piezas nuevas por elegir') : 'Cambia cómo se ve tu personaje'}</small></span><Icon n="right" s={20} /></button><Switch label="Abrir solo en cada descanso" on={G.auto} onChange={auto => patchGames({ auto })} /><Button kind="main" big wide onClick={start}>Jugar, quedan {clock(Math.max(0, left))}</Button></div></>}
     {phase === 'play' && <><header class="jg-h pl"><div><div class="jg-tt"><Roll v={clock(s * 1000)} class="jg-t" /><IconButton icon="dots" label="Cambiar de juego" onClick={() => { save(); played.current = null; S0.current = null; setPhase('menu'); }} /></div><p class={'jg-rt' + (won.current ? ' ok' : '')}>{reto.text.replace('#', num(reto.goal))}<i style={{ '--k': reto.max ? Math.max(0, 1 - val / reto.goal) : Math.min(1, val / reto.goal) }} /></p></div>
       <div class="jg-sc">{game === 'ritmo' ? <><b>{num(st?.top || 0)}</b><small>kg, tu mejor</small></> : <><b>{num(st?.score || 0)}</b><span class={'jg-x x' + (st?.mult || 1)} style={{ '--k': st?.part || 0 }}>×{st?.mult || 1}</span></>}</div></header>
       {game === 'pega' && <div class="jg-hp"><i style={{ '--k': st?.hp ?? 1 }} /><u style={{ '--k': st?.fury || 0 }} /><small>Saco {(st?.bags || 0) + 1}</small><small>Furia</small></div>}

@@ -18,8 +18,7 @@ export interface GameProps {
   onStats: (s: Stats) => void;
   pop: (text: string, kind?: '' | 'big' | 'gold' | 'dim') => void;
 }
-/** Hasta cuánto después del aviso se cuenta como volver a tiempo. */
-export const GRACE = 15;
+export { GRACE } from '../core/motiva';
 /** Segundos finales: el juego se guarda y queda solo la próxima serie. */
 export const READY = 10;
 export const ease = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)));

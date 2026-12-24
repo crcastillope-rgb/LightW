@@ -3,7 +3,7 @@ import { signal } from '@preact/signals';
 import { weeks } from '../core/stats';
 import { dayKey, startOfWeek, addDays } from '../core/util';
 import { index, live, profile, workouts } from '../data/store';
-import { platesOf } from '../games/rest';
+import { platesOf } from '../core/motiva';
 import { inClaude } from '../ui/device';
 import { SERVER } from './config';
 import { openDemo } from './demo';

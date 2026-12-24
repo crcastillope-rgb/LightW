@@ -6,6 +6,8 @@ import { timeline } from '../engine/pose';
 import { Roll } from '../ui/kit';
 import { play, S } from '../ui/motion';
 import { Figure, type FigureControl } from '../ui/pic';
+import { isClassic, skin } from '../data/persona';
+import { loadBody } from './arena';
 import { useFrame, useHold } from './hold';
 import { RitmoSim, STICK, type RitmoEvents } from './ritmo-sim';
 import { sfx, vib } from './sfx';
@@ -20,7 +22,7 @@ const INF: Record<string, string> = { Baja: 'bajar', Tira: 'tirar', Empuja: 'emp
 const stage = (e: Exercise): Exercise => (e.anim && e.metric === 'weight' && /^barra/i.test(e.gear) ? e : BY_ID.get('squat')!);
 export function Ritmo({ next, demo, idle, best, onStats, pop }: GameProps) {
   const e = stage(next.ex), A = e.anim, [go, back] = useMemo(() => verbs(e.id, A.c), [e.id]), low = go === 'Baja' || e.id.startsWith('latpull'), L = useMemo(() => { const l = timeline(A); return { d0: l.S[0].dur, T: l.T }; }, [e.id]);
-  const ctl = useRef<FigureControl>({ play: false, speed: 1, scrub: 0, load: [20], tilt: 0 }), cv = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), num = useRef<HTMLDivElement>(null), lampsEl = useRef<HTMLDivElement>(null), cbs = useRef({ pop, demo }); cbs.current = { pop, demo };
+  const ctl = useRef<FigureControl>({ play: false, speed: 1, scrub: 0, load: [20], tilt: 0, guest: isClassic(skin.peek()) ? undefined : async () => { const { M, A } = await loadBody(); return new M.Body(A, { skin: skin.peek(), maps: 2048 }); } }), cv = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), num = useRef<HTMLDivElement>(null), lampsEl = useRef<HTMLDivElement>(null), cbs = useRef({ pop, demo }); cbs.current = { pop, demo };
   const [kg, setKg] = useState(60), [cue, setCue] = useState(''), [tip, setTip] = useState<string>(''), [stuck, setStuck] = useState(false), D = useRef({ trail: [] as { t: number; v: number; ok: boolean }[], msg: null as null | { s: string; w: number; good: boolean }, cue: '', shake: 0, n: 0, lampT: 0 }).current;
   const G = useMemo(() => {
     const on = <K extends keyof RitmoEvents>(k: K, d: RitmoEvents[K]) => {

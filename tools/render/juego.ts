@@ -1,0 +1,2 @@
+/* Taller de los movimientos de los juegos: dibuja al personaje en cualquier pose, con cualquier skin y desde cualquier lado. */
+export * as THREE from 'three'; export * as SK from '../../src/core/skins'; export { loadAthlete } from '../../src/engine/athlete'; export { Body, copy, mix, pose } from '../../src/arena/rig'; export * as MV from '../../src/arena/moves'; export { PAL } from '../../src/arena/stage'; export { Corre } from '../../src/arena/corre'; export { Pega } from '../../src/arena/pega'; export { Fotos, Taller } from '../../src/arena/taller';

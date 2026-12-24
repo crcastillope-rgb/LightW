@@ -4,17 +4,21 @@ import type { Corre, Swipe } from '../arena/corre';
 import type { Pega } from '../arena/pega';
 import { asset } from '../ui/pic';
 import { sfx, vib } from './sfx';
+import { encode } from '../core/skins';
+import { skin } from '../data/persona';
 import type { GameProps, Stats } from './types';
 
 type Mod = typeof import('../arena/entry');
 const BASE = asset(''); let mod: Promise<Mod> | null = null;
-const load = () => (mod ||= import(/* @vite-ignore */ BASE + 'arena.js').catch(e => { mod = null; throw e; }));
+export const load = () => (mod ||= import(/* @vite-ignore */ BASE + 'arena.js').catch(e => { mod = null; throw e; }));
+/** El paquete 3D de los juegos junto con el cuerpo. */
+export const loadBody = async () => { const M = await load(); return { M, A: await M.loadAthlete(BASE) }; };
 /** Baja el paquete antes de que lo pidan, para que el juego abra de una vez. */
 export const warmArena = () => void load().then(m => m.loadAthlete(BASE)).catch(() => {});
 
 export function Arena({ kind, demo, idle, left, span, best, level, teach, next, onStats, pop }: GameProps & { kind: 'corre' | 'pega' }) {
   const cv = useRef<HTMLCanvasElement>(null), ov = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), G = useRef<Corre | Pega | null>(null), P = useRef({ demo, idle, left, span, best, level, teach, next, onStats, pop }); P.current = { demo, idle, left, span, best, level, teach, next, onStats, pop };
-  const [ok, setOk] = useState(false), [bad, setBad] = useState(false), [hint, setHint] = useState(''), hot = useRef(false);
+  const [ok, setOk] = useState(false), [bad, setBad] = useState(false), [hint, setHint] = useState(''), hot = useRef(false), gut = useRef(0);
   const begin = () => { const g = G.current, p = P.current; if (!g) return; g.auto = p.demo; g.level = p.demo ? 1 : p.level; g.teach = !p.demo && p.teach; g.best = p.best; g.span = p.span; g.left = p.demo ? Infinity : p.left(); if ('label' in g) g.label = [p.next.ex.name, p.next.set]; hot.current = false; setHint(''); g.reset(); };
   useEffect(() => {
     let dead = false, raf = 0, last = 0, tick = 0; const say = (e: string, d: any) => { if (!P.current.demo) react(e, d); };
@@ -22,17 +26,18 @@ export function Arena({ kind, demo, idle, left, span, best, level, teach, next, 
       const { pop: t } = P.current; switch (e) {
         case 'coin': sfx.coin(d); if (d % 4 === 0) vib(6); break; case 'move': sfx.move(); break; case 'jump': sfx.jump(); break; case 'slide': sfx.slide(); break; case 'land': sfx.land(); vib(8); break; case 'bump': sfx.bump(); vib(14); break;
         case 'crash': sfx.crash(); vib([40, 30, 60]); break; case 'smash': sfx.smash(); vib(26); break; case 'near': sfx.near(); t('¡Casi!'); break; case 'turbo': sfx.turbo(); vib([15, 30, 15, 30, 40]); t('¡Turbo!', 'big'); break; case 'gate': sfx.up(); vib(18); break;
-        case 'mult': if (d > 1) { t('×' + d, 'big'); sfx.up(); } break; case 'record': sfx.record(); vib([20, 40, 20, 40, 60]); t('¡Récord!', 'gold'); break; case 'hint': setHint(d); break;
+        case 'gut': if (d) { if (gut.current++ < 2) t('Junta discos y la bajas'); } else { t('¡Liviano!'); sfx.up(); vib(16); } break; case 'mult': if (d > 1) { t('×' + d, 'big'); sfx.up(); } break; case 'record': sfx.record(); vib([20, 40, 20, 40, 60]); t('¡Récord!', 'gold'); break; case 'hint': setHint(d); break;
         case 'hit': sfx.punch(d.q, d.power); vib(d.power ? 32 : d.q === 'perfect' ? 18 : 9); break; case 'miss': sfx.miss(); break; case 'combo': sfx.up(); break; case 'break': sfx.break(); vib([60, 40, 90]); t('¡Saco roto!', 'big'); break; case 'fury': hot.current = d; box.current?.toggleAttribute('data-hot', d); if (d) { sfx.fury(); vib([20, 20, 40]); t('¡Furia! Toca rápido', 'big'); } break; case 'dodge': sfx.dodge(); vib(16); break; case 'hurt': sfx.hurt(); vib([50, 30, 50]); break;
       }
     };
     load().then(async M => {
-      const A = await M.loadAthlete(BASE); if (dead) return; const g = (G.current = kind === 'corre' ? new M.Corre(cv.current!, A, say as any) : new M.Pega(cv.current!, ov.current!, A, say as any)); begin(); (window as any).__juego = g; setOk(true);
+      const A = await M.loadAthlete(BASE); if (dead) return; const o = { skin: skin.peek() }, g = (G.current = kind === 'corre' ? new M.Corre(cv.current!, A, say as any, o) : new M.Pega(cv.current!, ov.current!, A, say as any, o)); begin(); (window as any).__juego = g; setOk(true);
       const loop = (n: number) => { if (dead) return; raf = requestAnimationFrame(loop); const raw = (n - (last || n)) / 1000, dt = Math.min(0.06, raw); last = n; if (!dt || document.hidden || P.current.idle) return; if (!P.current.demo) g.left = P.current.left(); const k = Math.ceil(dt / 0.0175); for (let i = 0; i < k; i++) g.step(dt / k); g.draw(dt); if (raw < 0.2) g.st.pace(raw); if (++tick % 6 === 0) P.current.onStats(stats(g)); }; raf = requestAnimationFrame(loop);
     }).catch(e => { console.error('juego', e); if (!dead) setBad(true); });
     return () => { dead = true; cancelAnimationFrame(raf); G.current?.dispose(); G.current = null; };
   }, [kind]);
   useEffect(() => { begin(); }, [demo]);
+  const code = encode(skin.value); useEffect(() => { G.current?.body.dress(skin.peek()); }, [code]);
   useEffect(() => {
     const el = box.current!, at = (e: PointerEvent) => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; }; let s: { x: number; y: number; id: number; d?: Swipe; x0: number; y0: number; t: number } | null = null; if (demo) return;
     const down = (e: PointerEvent) => { const [x, y] = at(e), g = G.current; try { el.setPointerCapture(e.pointerId); } catch { /* ya se soltó */ } if (!g) return; if ('swipe' in g) s = { x, y, x0: x, y0: y, id: e.pointerId, t: e.timeStamp }; else g.down(x, y); };

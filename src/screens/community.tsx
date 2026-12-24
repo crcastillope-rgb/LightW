@@ -8,7 +8,8 @@ import { ago, cap, duration, fmt0, fmtTime, norm, plural, uid } from '../core/ut
 import { customs, ex, index, nextOrder, profile, saveCustom, saveRoutine, unit, volText, workouts } from '../data/store';
 import { readPhoto } from '../data/photos';
 import { setText } from '../data/session';
-import { GAMES, onTime } from '../games/rest';
+import { onTime } from '../core/motiva';
+import { GAMES } from '../games/rest';
 import { sfx, wake } from '../games/sfx';
 import { cardOf, prText, type Subject } from '../share/cards';
 import { errText, loadMe, loadWall, me, patchPost, social, socialOn, unread, wall, wallEnd, wallErr } from '../social/state';

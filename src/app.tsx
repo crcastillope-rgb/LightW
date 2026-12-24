@@ -2,6 +2,7 @@
 import { Component, render, type ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { live, patchProfile, profile, routines, start, workouts } from './data/store';
+import { startPersona } from './data/persona';
 import { setupApp, setupRest } from './ui/device';
 import { Button, cx, Icon, SheetTop, Toasts } from './ui/kit';
 import { loadMe, me, ping, unread } from './social/state';
@@ -38,7 +39,7 @@ async function boot() {
   if (socialOn()) TABS.splice(2, 0, 'gente'); setupMotion(); setupNav(); const el = document.getElementById('app')!;
   const slow = setTimeout(() => { const b = el.querySelector('.boot'); if (b) b.insertAdjacentHTML('beforeend', '<p>Conectando con tu cuenta…</p>'); }, 3500);
   // sin confirmar qué hay guardado no se deja entrar: así nunca se pisa nada con datos vacíos
-  let old = false; try { old = (await start()).migrated; } catch (e) { console.error(e); clearTimeout(slow); el.innerHTML = '<div class="boot"><div><h2>No pude abrir tus datos</h2><p>Siguen guardados. Revisa tu conexión y vuelve a intentar.</p><button class="btn b-main big" type="button"><span>Reintentar</span></button></div></div>'; el.querySelector('button')!.onclick = () => location.reload(); return; } clearTimeout(slow); el.textContent = ''; render(<App />, el); setupRest(); setupApp(); if (profile.value.seen !== EDITION) { const used = old || Object.keys(workouts.value).length > 0 || Object.keys(routines.value).length > 0; patchProfile({ seen: EDITION }); if (used) setTimeout(() => showNews(old), 700); } const u = new URLSearchParams(location.search), q = u.get('ir'), inv = u.get('invita'); if (q || inv) try { history.replaceState(history.state, '', location.pathname); } catch { /* igual */ }
+  let old = false; try { old = (await start()).migrated; } catch (e) { console.error(e); clearTimeout(slow); el.innerHTML = '<div class="boot"><div><h2>No pude abrir tus datos</h2><p>Siguen guardados. Revisa tu conexión y vuelve a intentar.</p><button class="btn b-main big" type="button"><span>Reintentar</span></button></div></div>'; el.querySelector('button')!.onclick = () => location.reload(); return; } clearTimeout(slow); el.textContent = ''; startPersona(); render(<App />, el); setupRest(); setupApp(); if (profile.value.seen !== EDITION) { const used = old || Object.keys(workouts.value).length > 0 || Object.keys(routines.value).length > 0; patchProfile({ seen: EDITION }); if (used) setTimeout(() => showNews(old), 700); } const u = new URLSearchParams(location.search), q = u.get('ir'), inv = u.get('invita'); if (q || inv) try { history.replaceState(history.state, '', location.pathname); } catch { /* igual */ }
   if (socialOn()) { if (inv) { keepInvite(inv); goTab('gente'); } void loadMe().then(() => { if (inv && !me.value && invited()) openJoin(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) void ping(); }); } if (q) { if (TABS.includes(q as Tab)) goTab(q as Tab); else if (q === 'entrenar') { const { openLogger } = await import('./screens/logger'), { chooseRoutine } = await import('./screens/today'); if (live.value) openLogger(); else void chooseRoutine(); } }
 }
 void boot();
