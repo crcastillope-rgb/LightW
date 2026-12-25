@@ -1,7 +1,7 @@
 /* Juegos del descanso. El sol es el reloj: se esconde al terminar. Coral = hazlo ahora; blanco = hecho; dorado = solo récords. */
 .jg { position: fixed; inset: 0; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; justify-content: space-between; padding: calc(var(--st) + 10px) max(16px, calc((100vw - 480px) / 2)) calc(var(--sb) + 14px); }
 .jg > * { position: relative; }
-.jg-st { position: absolute !important; inset: 0; } .jg-st.off { visibility: hidden; }
+.jg-st { position: absolute !important; inset: 0; }
 .jg[data-f=menu]::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(#160c1f00, #160c1fd9 42%, #160c1f 72%); pointer-events: none; } .jg-m, .jg-h { z-index: 2; }
 .jg-h { display: flex; align-items: center; gap: 8px; flex: none; } .jg-so { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 16px; background: #1d1036e0; color: #dccfff; box-shadow: 0 4px 0 #0f0719; transition: transform 90ms, box-shadow 90ms; } .jg-so:active { transform: translateY(4px); box-shadow: none; }
 .jg-m h1 { font-size: 32px; font-weight: 860; font-stretch: 116%; letter-spacing: -.03em; line-height: 1.04; } .jg-m p { margin: 8px 0 14px; font-size: 17px; line-height: 1.32; color: #d9cdf0; } .jg-m .jg-re { display: flex; align-items: center; gap: 8px; margin-top: -4px; color: var(--gold); font-weight: 760; }

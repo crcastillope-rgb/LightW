@@ -6,6 +6,8 @@ Claude lee este archivo solo cuando trabaja en esta carpeta. Las reglas generale
 - Las reglas van en un `*-sim.ts` sin three.js, para probarlas solas y rápido: `salta-sim.ts`, `penal-sim.ts` y `quemada-sim.ts`. Las de la persecución de Corre están en `caza.ts`.
 - El dibujo va en su clase (`corre.ts`, `pega.ts`, `salta.ts`, `penal.ts`, `quemada.ts`). Los movimientos están en `moves.ts` y `gestos.ts`, y el cuerpo en `rig.ts`, `wear.ts` (ropa y guata), `props.ts` (cabeza y espalda), `tia.ts` y `rivales.ts`.
 - `src/games/rest.tsx` lleva el tiempo y las pantallas, y `arena.tsx` conecta los dedos con el 3D.
+- El juego está montado mientras se juega o se elige (`on` en `rest.tsx`) y se cierra a los 10 segundos, para dejarle la memoria gráfica al ejercicio. Las partidas se prueban en tiempo real y hasta el final: saltarse un tramo del reloj ya escondió una pantalla vacía.
+- Si el teléfono corta el 3D casi siempre lo devuelve solo. Lo que vive en la memoria gráfica (la luz de `Stage.ambient`) se arma de nuevo; si no vuelve, `arena.tsx` pide otro juego con `again`.
 
 ## Para sumar uno
 1. Escribe las reglas en un `*-sim.ts` y su clase con la misma forma que las demás: `auto`, `left`, `span`, `level`, `teach`, `best`, `reset`, `step`, `draw`, `stats`, `key` y `dispose`.
