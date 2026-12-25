@@ -55,7 +55,7 @@ export class Caza {
       this.left += o.v * dt; const q = smooch(0.99, o.t, this.side); root.position.x = q.x - this.left; this.her.love = false; this.her.kiss = 0; this.her.set(q.her, dt, 0); this.shade(root.position.x); if (this.left > 620) { this.left = -1; this.k = 0; this.q = null; root.visible = this.on = this.blob.visible = false; } return null;
     }
     this.q = null; this.k += (o.near - this.k) * Math.min(1, dt * (o.near > this.k ? 3.4 : 2)); if (o.near <= 0 && this.k < 0.03) { this.k = 0; root.visible = this.on = this.blob.visible = false; return null; } this.on = true;
-    const to = -o.cam; if (Math.abs(this.z - o.z) < 24 || Math.sign(this.z - o.z) === to || this.k < 0.6) this.side = to; const lat = o.wall ? 0 : this.side * 70, zt = o.z * (o.wall ? 1 : 0.92) + lat; this.z += (zt - this.z) * Math.min(1, dt * 4.5); const gap = gapOf(this.k), v = Math.max(700, o.v); this.u += dt * 1.72 * Math.min(1.25, v / 1100 + 0.2);
+    this.side = -o.cam; /* siempre del lado contrario a la cámara: si no, tapa la pista */ const lat = o.wall ? 0 : this.side * 70, zt = o.z * (o.wall ? 1 : 0.92) + lat; this.z += (zt - this.z) * Math.min(1, dt * 4.5); const gap = gapOf(this.k), v = Math.max(700, o.v); this.u += dt * 1.72 * Math.min(1.25, v / 1100 + 0.2);
     root.visible = true; root.position.set(-gap, 0, this.z); root.rotation.y = Math.atan2(this.z - o.z, gap + 260) * 0.7; this.her.love = this.k > 0.62; this.her.kiss = sm((this.k - 0.6) / 0.3) * (0.7 + 0.3 * Math.sin(o.t * 5)); this.her.set(chase(this.u % 1, v, o.t, sm((this.k - 0.25) / 0.5)), dt, v); this.shade(-gap); return null;
   }
   private shade(x: number) { this.blob.visible = true; this.blob.position.set(x, 1, this.z); this.blob.scale.set(150, 1, 118); }

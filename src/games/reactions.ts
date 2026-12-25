@@ -7,7 +7,7 @@ export interface Cx { pop: GameProps['pop']; hint: (k: string) => void; hot: (on
 const times = (c: Cx, k: string) => (c.n[k] = (c.n[k] || 0) + 1);
 /** Lo que comparten todos. */
 function common(e: string, d: any, c: Cx): boolean {
-  switch (e) { case 'mult': if (d > 1) { c.pop('×' + d, 'big'); sfx.up(); } return true; case 'record': sfx.record(); vib([20, 40, 20, 40, 60]); c.pop('¡Récord!', 'gold'); return true; case 'hint': c.hint(d); return true; } return false;
+  switch (e) { case 'mult': /* el número salta en su lugar, arriba: al medio taparía el nombre del truco */ if (d > 1) sfx.up(); return true; case 'record': sfx.record(); vib([20, 40, 20, 40, 60]); c.pop('¡Récord!', 'gold'); return true; case 'hint': c.hint(d); return true; } return false;
 }
 const R: Record<GameId, (e: string, d: any, c: Cx) => void> = {
   corre(e, d, c) {

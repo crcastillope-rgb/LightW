@@ -11,10 +11,10 @@ import { ask, Button, cx, Icon, IconButton, now, PageTop, prompt, Section, Segme
 import { buzz, calm, once, play, S } from '../ui/motion';
 import { openPage } from '../ui/nav';
 
-/** Anota y ofrece deshacer. Si en una hora ya van muchos litros, primero lo advierte. */
-export async function pourGlass(ml: number, quiet = false) {
-  const d = waterToday(), m = minuteOf(Date.now()); if (tooFast(d, m, ml)) { const v = await ask('Eso es mucha agua en poco rato', `Con esto llevarías ${amount(lastHour(d, m) + ml)} en una hora. Tomar más de ${litres(HOUR_MAX)} L por hora puede bajar demasiado la sal de la sangre. Espera un rato y toma solo si tienes sed.`, [{ value: 'no', label: 'Mejor no', main: true }, { value: 'y', label: 'Anotarlo igual' }]); if (v !== 'y') return; }
-  const was = d?.ml || 0, g = waterGoal(), undo = drink(ml), done = was < g && was + ml >= g; buzz(done ? 'pr' : 'ok'); wake(); sfx.water(); if (!quiet || done) toast(done ? 'Meta de agua lista' : `Anoté ${amount(ml)}`, 'Deshacer', undo);
+/** Anota y entrega cómo deshacerlo (con `quiet` no lo ofrece: ya está a la vista). Si en una hora ya van muchos litros, primero lo advierte. */
+export async function pourGlass(ml: number, quiet = false): Promise<(() => void) | null> {
+  const d = waterToday(), m = minuteOf(Date.now()); if (tooFast(d, m, ml)) { const v = await ask('Eso es mucha agua en poco rato', `Con esto llevarías ${amount(lastHour(d, m) + ml)} en una hora. Tomar más de ${litres(HOUR_MAX)} L por hora puede bajar demasiado la sal de la sangre. Espera un rato y toma solo si tienes sed.`, [{ value: 'no', label: 'Mejor no', main: true }, { value: 'y', label: 'Anotarlo igual' }]); if (v !== 'y') return null; }
+  const was = d?.ml || 0, g = waterGoal(), undo = drink(ml), done = was < g && was + ml >= g; buzz(done ? 'pr' : 'ok'); wake(); sfx.water(); if (!quiet) toast(done ? 'Meta de agua lista' : `Anoté ${amount(ml)}`, 'Deshacer', undo); return undo;
 }
 /** Agua que sube y se mueve. `k` = nivel de 0 a 1. Al sumar cae una gota, la superficie salta y el nivel sube; al llegar a la meta, salpica. */
 function Wave({ k }: { k: number }) {
@@ -22,19 +22,20 @@ function Wave({ k }: { k: number }) {
   useLayoutEffect(() => {
     const a = was.current, w = r.current; was.current = k; if (!w || k <= a || calm()) return; const [lvl, d] = [w.children[0] as HTMLElement, w.children[1] as HTMLElement]; lvl.style.transitionDelay = '230ms'; setTimeout(() => (lvl.style.transitionDelay = ''), 1200);
     const h = w.clientHeight, y = h * (1 - Math.min(1, Math.max(0, a))); once(play(d, { transform: ['translate(-50%, -34px) scale(.8, 1.2)', `translate(-50%, ${y}px) scale(.9, 1.1)`], opacity: [1, 1] }, { ms: 260, easing: 'cubic-bezier(.5, 0, .9, .6)' })); once(play(lvl.children[0], { transform: ['scaleY(1)', 'scaleY(3.4)', 'scaleY(.5)', 'scaleY(2)', 'scaleY(.8)', 'scaleY(1)'] }, { ms: 1150, easing: 'ease-out' }, { delay: 210, fill: 'none' }));
-    if (k >= 1 && a < 1) for (let i = 0; i < 16; i++) { const u = document.createElement('u'), x = (i / 15 - .5) * 2, t = 6 + ((i * 7) % 5) * 2.2; u.style.width = u.style.height = t + 'px'; w.append(u); const up = h * (.42 + ((i * 5) % 7) * .07), dx = x * w.clientWidth * .34; play(u, [{ transform: `translate(${dx * .3}px, ${h * .12}px)`, opacity: 1 }, { transform: `translate(${dx * .72}px, ${h * .5 - up}px)`, opacity: 1, offset: .42, easing: 'ease-in' }, { transform: `translate(${dx}px, ${h}px)`, opacity: .9 }], { ms: 900 + (i % 4) * 90, easing: 'ease-out' }, { delay: 380 })?.finished.then(() => u.remove()).catch(() => u.remove()); }
+    if (k >= 1 && a < 1) for (let i = 0; i < 16; i++) { const u = document.createElement('u'), x = (i / 15 - .5) * 2, t = 6 + ((i * 7) % 5) * 2.2; u.style.width = u.style.height = t + 'px'; w.append(u); const up = h * (.42 + ((i * 5) % 7) * .07), dx = x * w.clientWidth * .34; play(u, [{ transform: `translate(${dx * .3}px, ${h * .12}px)`, opacity: 1 }, { transform: `translate(${dx * .72}px, ${h * .5 - up}px)`, opacity: 1, offset: .42, easing: 'ease-in' }, { transform: `translate(${dx}px, ${h}px)`, opacity: .9 }], { ms: 900 + (i % 4) * 90, easing: 'ease-out' }, { delay: 380, fill: 'forwards' })?.finished.then(() => u.remove()).catch(() => u.remove()); }
   }, [k]);
   return <span class="wv" aria-hidden="true" ref={r}><i class={v ? '' : 'z'} style={{ '--k': v }}><b><svg viewBox="0 0 480 24" preserveAspectRatio="none"><path d="M0 12Q20 1 40 12T80 12 120 12 160 12 200 12 240 12 280 12 320 12 360 12 400 12 440 12 480 12V24H0z" /></svg><svg viewBox="0 0 480 24" preserveAspectRatio="none"><path d="M0 12Q30 3 60 12T120 12 180 12 240 12 300 12 360 12 420 12 480 12V24H0z" /></svg></b></i><s /></span>;
 }
-const SAY: Record<State, (n: number) => string> = { cero: () => 'Parte con un vaso', atras: n => (n === 1 ? 'Te falta un vaso para ir al día' : n === 2 ? 'Te faltan 2 vasos para ir al día' : 'Vas atrás: un vaso ahora y otro en un rato'), bien: () => 'Vas al día', lista: () => 'Meta lista', mucha: () => 'Ya es bastante: ahora, solo si tienes sed' };
+const SAY: Record<State, (n: number) => string> = { cero: () => 'Parte con un vaso', atras: n => (n === 1 ? 'Vas un vaso atrás' : n === 2 ? 'Vas 2 vasos atrás' : 'Vas atrás: toma un vaso'), bien: () => 'Vas al día', lista: () => 'Meta lista', mucha: () => 'Ya es bastante: solo si tienes sed' };
 function useWater() { today.value; useClock10(); const p = waterPrefs.value, ml = waterToday()?.ml || 0, g = waterGoal(), m = minuteOf(Date.now()), s = stateOf(ml, g, p, m); return { p, ml, g, s, say: SAY[s](behind(ml, g, p, m)) }; }
 /** Se vuelve a mirar cada minuto, para que «vas al día» no quede viejo. */
 function useClock10() { const [, set] = useState(0); useEffect(() => { const t = setInterval(() => set(x => x + 1), 60000); return () => clearInterval(t); }, []); }
 
-/** Tarjeta de Hoy: el estanque se llena y el botón suma un vaso. */
+/** Tarjeta de Hoy: va pegada al cartel para que el botón se vea sin bajar. El estanque se llena, el botón suma un vaso y el deshacer sale ahí mismo. */
 export function WaterCard() {
-  const { p, ml, g, say, s } = useWater(), b = useRef<HTMLButtonElement>(null); if (!p.on) return null;
-  return <Section title="Agua"><div class={cx('wt', 'w-' + s)} data-card><Wave k={ml / g} /><button type="button" class="wt-b" onClick={q => openWater(q.currentTarget.closest('.wt'))}><b>{litres(ml)}<small> de {litres(g)} L</small></b><span>{say}</span></button><button type="button" class="wt-go" ref={b} aria-label={`Sumar un vaso de agua de ${p.cup} ml`} onClick={() => { play(b.current, { transform: ['scale(.86)', 'scale(1)'] }, S.bounce); void pourGlass(p.cup); }}><Icon n="gota" s={24} w={2.4} /><b>+{p.cup}</b></button></div></Section>;
+  const { p, ml, g, say, s } = useWater(), b = useRef<HTMLButtonElement>(null), [undo, setUndo] = useState<{ f: () => void; ml: number } | null>(null); useEffect(() => { if (!undo) return; const t = setTimeout(() => setUndo(null), 6000); return () => clearTimeout(t); }, [undo]); if (!p.on) return null;
+  const add = async () => { play(b.current, { transform: ['scale(.86)', 'scale(1)'] }, S.bounce); const f = await pourGlass(p.cup, true); if (f) setUndo({ f, ml: p.cup }); };
+  return <section class={cx('wt', 'w-' + s, undo && 'un')} aria-label="Agua" data-card><Wave k={ml / g} /><button type="button" class="wt-b" onClick={q => openWater(q.currentTarget.closest('.wt'))}><em>Agua</em><b>{litres(ml)}<small> de {litres(g)} L</small></b><span>{say}</span></button>{undo && <p class="wt-u" role="status"><span>Anoté {amount(undo.ml)}</span><button type="button" onClick={() => { undo.f(); setUndo(null); buzz('tap'); }}>Deshacer</button></p>}<button type="button" class="wt-go" ref={b} aria-label={`Sumar un vaso de agua de ${p.cup} ml`} onClick={() => void add()}><Icon n="gota" s={24} w={2.4} /><b>+{p.cup}<small> ml</small></b></button></section>;
 }
 
 export const openWater = (from?: Element | null) => openPage(() => <WaterPage />, { key: 'agua', label: 'Agua', from });
