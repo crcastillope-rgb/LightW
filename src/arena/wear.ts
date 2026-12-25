@@ -5,15 +5,20 @@ import * as THREE from 'three';
 
 /** Datos de la ropa, ya resueltos a colores y números (salen de core/skins). */
 export interface Suit { /** corte de arriba: 0 nada, 1 musculosa, 2 polera, 3 manga larga */ top: number; /** corte de abajo: 0 nada, 1 short, 2 calza a la rodilla, 3 calza larga */ low: number; pat: number; /** principal, segundo y detalle */ c: [string, string, string]; /** cuánto brillan los detalles */ neon: number; /** acabado del cuerpo */ rough: number; metal: number }
-export interface Wear { uFat: { value: number }; uJig: { value: THREE.Vector3 }; uCut: { value: THREE.Vector4 }; uC: { value: THREE.Color[] }; uFin: { value: THREE.Vector2 }; uT: { value: number } }
-export const wear = (): Wear => ({ uFat: { value: 0 }, uJig: { value: new THREE.Vector3() }, uCut: { value: new THREE.Vector4() }, uC: { value: [0, 1, 2].map(() => new THREE.Color('#ffffff')) }, uFin: { value: new THREE.Vector2(0.46, 0) }, uT: { value: 0 } });
+export interface Wear { /** figura de la tía: caderas, busto y piernas anchas, piel lisa */ uTia: { value: number }; uFat: { value: number }; uJig: { value: THREE.Vector3 }; uCut: { value: THREE.Vector4 }; uC: { value: THREE.Color[] }; uFin: { value: THREE.Vector2 }; uT: { value: number } }
+export const wear = (): Wear => ({ uTia: { value: 0 }, uFat: { value: 0 }, uJig: { value: new THREE.Vector3() }, uCut: { value: new THREE.Vector4() }, uC: { value: [0, 1, 2].map(() => new THREE.Color('#ffffff')) }, uFin: { value: new THREE.Vector2(0.46, 0) }, uT: { value: 0 } });
 export function setSuit(w: Wear, s: Suit) { w.uCut.value.set(s.top, s.low, s.pat, s.neon); s.c.forEach((c, i) => w.uC.value[i].set(c)); w.uFin.value.set(s.rough, s.metal); }
 
 /** Huesos por grupo: tronco (pelvis, pecho y las dos vértebras), brazo, pierna y cabeza. */
 const FAT = `
-uniform float uFat; uniform vec3 uJig; varying vec3 vRest; varying vec4 vPart; varying float vSoft;
+uniform float uFat; uniform float uTia; uniform vec3 uJig; varying vec3 vRest; varying vec4 vPart; varying float vSoft;
 vec4 partsOf() { vec4 o = vec4(0.0); for (int k = 0; k < 4; k++) { float i = skinIndex[k], w = skinWeight[k]; if (i < 1.5 || i > 28.5) o.x += w; else if (i < 2.5) o.w += w; else { float r = mod(i - 3.0, 13.0); if (r < 0.5) o.x += w; else if (r < 7.5) o.y += w; else o.z += w; } } return o; }
 float ell(vec2 d, vec2 c, vec2 ax) { vec2 q = -c / ax, e = d / ax; float A = dot(e, e), B = dot(q, e), D = B * B - A * (dot(q, q) - 1.0); return D > 0.0 ? (-B + sqrt(D)) / A : 0.0; }
+/** Deja un brazo o una pierna como un huso liso: los músculos se borran y queda el largo y el grosor que se pida en cada tramo. */
+vec3 tube(vec3 p, vec3 a, vec3 b, vec3 c, vec3 up, vec3 lo, float back) {
+  vec3 u = b - a, v = c - b; float s = clamp(dot(p - a, u) / dot(u, u), 0.0, 1.0), t = clamp(dot(p - b, v) / dot(v, v), 0.0, 1.0); bool hi = dot(p - a - u * s, p - a - u * s) < dot(p - b - v * t, p - b - v * t); float q = hi ? s : t;
+  vec3 ax = hi ? a + u * s : b + v * t, r3 = hi ? up : lo; ax.x -= hi ? 0.0 : back * sin(3.14159 * t); float r = q < 0.5 ? mix(r3.x, r3.y, smoothstep(0.0, 0.5, q)) : mix(r3.y, r3.z, smoothstep(0.5, 1.0, q)); vec3 d = p - ax; return ax + d * (r / max(length(d), 0.6));
+}
 float smx(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return max(a, b) + h * h * k * 0.25; }
 vec3 fatAt(vec3 p, vec3 n, vec4 g) {
   float f = uFat, on = smoothstep(0.0, 0.14, f), r = length(p.xz), R = r; vec2 d = p.xz / max(r, 1e-3); vec3 o = p;
@@ -23,10 +28,19 @@ vec3 fatAt(vec3 p, vec3 n, vec4 g) {
   float body = g.x + 0.75 * g.z * smoothstep(74.0, 90.0, p.y); o.xz += d * (R - r) * on * body; float w = clamp((R - r) * body / 11.0, 0.0, 1.0) * on;
   // poto, pechuga, muslos, brazos y papada
   o += n * f * ((g.x + 0.8 * g.z * smoothstep(70.0, 84.0, p.y)) * 5.4 * smoothstep(4.0, -8.0, p.x) * exp(-pow((p.y - 87.0) / 9.0, 2.0)) + g.x * 3.0 * smoothstep(2.0, 9.0, p.x) * exp(-(pow(p.y - 119.0, 2.0) + pow(abs(p.z) - 8.0, 2.0)) / 34.0) + g.z * 3.9 * smoothstep(48.0, 78.0, p.y) * smoothstep(-0.75, 0.1, n.z * sign(p.z)) + g.y * 2.3 * smoothstep(94.0, 122.0, p.y) + g.w * 1.5 * exp(-pow((p.y - 142.0) / 4.5, 2.0)));
+  if (uTia > 0.5) {
+    // la tía: brazos y piernas lisos y llenos, busto y caderas redondos, cachetes. Debajo de la falda el cuerpo va más angosto: el volumen lo da la tela
+    float sz = sign(p.z); vec3 m = vec3(p.x, p.y, abs(p.z));
+    vec3 A1 = tube(m, vec3(-2.2, 134.0, 17.4), vec3(-3.06, 105.1, 20.8), vec3(1.68, 82.1, 26.5), vec3(9.0, 8.7, 6.0), vec3(6.0, 6.1, 3.7), 0.0), L1 = tube(m, vec3(0.0, 86.0, 9.4), vec3(-2.34, 44.1, 7.87), vec3(-3.1, 4.1, 7.8), vec3(13.0, 11.6, 8.0), vec3(8.0, 8.1, 4.7), 1.6);
+    o = mix(o, vec3(A1.x, A1.y, A1.z * sz), g.y * smoothstep(131.0, 118.0, p.y)); o = mix(o, vec3(L1.x, L1.y, L1.z * sz), g.z * smoothstep(78.0, 62.0, p.y) * smoothstep(13.0, 24.0, p.y)); w *= 1.0 - g.y;
+    float h3 = (p.y - 115.0) / 21.0, s3 = 1.0 - h3 * h3; if (s3 > 0.0) { float r0 = length(o.xz), r1 = smx(r0, ell(d, vec2(0.6, 0.0), vec2(16.2, 19.6) * sqrt(s3)), 5.0); o.xz += d * (r1 - r0) * g.x; }
+    float az = abs(p.z), bu = exp(-(pow((p.y - 119.0) / 8.6, 2.0) + pow((az - 8.4) / 7.6, 2.0))) * smoothstep(0.0, 7.0, p.x) * g.x; o += vec3(0.95, -0.2, 0.25 * sz) * 8.2 * bu; w = max(w, bu * 0.8);
+    o += n * g.x * 1.8 * smoothstep(128.0, 108.0, p.y); o += n * g.w * vec3(1.5, 0.9, 1.7) * exp(-pow((p.y - 146.0) / 5.0, 2.0));
+  }
   return o + uJig * w * f;
 }`;
 const VERT = `vec4 gp = partsOf(); vec3 wPos = position; vPart = gp; vRest = position; vSoft = 0.0;
-if (uFat > 0.004) { wPos = fatAt(position, normal, gp); vec3 t1 = normalize(cross(normal, abs(normal.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), t2 = cross(normal, t1); objectNormal = normalize(cross(fatAt(position + t1 * 0.6, normal, gp) - wPos, fatAt(position + t2 * 0.6, normal, gp) - wPos)); vSoft = clamp(length(wPos - position) / 3.5, 0.0, 1.0); }`;
+if (uFat > 0.004) { wPos = fatAt(position, normal, gp); vec3 t1 = normalize(cross(normal, abs(normal.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), t2 = cross(normal, t1); objectNormal = normalize(cross(fatAt(position + t1 * 0.6, normal, gp) - wPos, fatAt(position + t2 * 0.6, normal, gp) - wPos)); vSoft = max(uTia, clamp(length(wPos - position) / 3.5, 0.0, 1.0)); }`;
 
 const CLOTH = `
 uniform vec4 uCut; uniform vec3 uC[3]; uniform vec2 uFin; uniform float uT; uniform float uFat; varying vec3 vRest; varying vec4 vPart; varying float vSoft; float gCloth; float gGlow; float gAcc;

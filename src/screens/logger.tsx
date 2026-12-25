@@ -14,6 +14,7 @@ import { edit, SetTable, shake, stamp, type SetsApi } from '../ui/sets';
 import { Sortable } from '../ui/sortable';
 import { editNote, openExercise, openPrefs, pickExercises } from './exercises';
 import { openRest, SHORT } from '../games/rest';
+import { SipButton } from './agua';
 import { warmArena } from '../games/arena';
 import { snapWorkout } from './camera';
 import { RestWall, socialOn } from './community';
@@ -77,7 +78,7 @@ function Dock({ i }: { i: number }) {
 /** Mientras descansas: jugar, mirar la comunidad o sacar una foto, sin salir de la app. */
 const toRest = (mode: 'juego' | 'gente') => openRest({ mode, wall: () => <RestWall />, onDone: n => goTo(n.i, false) });
 function RestExtras() {
-  useClock(); const r = live.value?.rest, on = !!r && r.end - now.value > SHORT * 1000; return <div class={cx('rx', !on && 'off')} aria-hidden={!on}>{profile.value.games.on && <button type="button" disabled={!on} onClick={() => toRest('juego')}><Icon n="juego" s={22} />Jugar</button>}{socialOn() && <button type="button" disabled={!on} onClick={() => toRest('gente')}><Icon n="gente" s={22} />Comunidad</button>}<button type="button" disabled={!on} onClick={() => void snapWorkout()}><Icon n="camera" s={22} />Foto</button></div>;
+  useClock(); const r = live.value?.rest, on = !!r && r.end - now.value > SHORT * 1000; return <div class={cx('rx', !on && 'off')} aria-hidden={!on}>{profile.value.games.on && <button type="button" disabled={!on} onClick={() => toRest('juego')}><Icon n="juego" s={22} />Jugar</button>}{socialOn() && <button type="button" disabled={!on} onClick={() => toRest('gente')}><Icon n="gente" s={22} />Comunidad</button>}<button type="button" disabled={!on} onClick={() => void snapWorkout()}><Icon n="camera" s={22} />Foto</button><SipButton off={!on} /></div>;
 }
 function RestBar({ next }: { next: string }) {
   useClock(); const r = live.value?.rest; if (!r) return null; const left = r.end - now.value, k = Math.max(0, Math.min(1, left / Math.max(1, r.total)));

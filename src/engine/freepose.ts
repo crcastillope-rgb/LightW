@@ -29,6 +29,6 @@ export interface Pose {
 export const pose = (o: Partial<Pose> = {}): Pose => ({ p: [0, 88, 0], r: [0, 0, 0], c: [0, 0, 0], h: [0, 0, 0], a: [[2, -56, 6, 20], [2, -56, 6, 20]], e: [[-1, -0.3, 0.3], [-1, -0.3, 0.3]], f: [[0, ANKLE, 9], [0, ANKLE, 9]], t: [[0, 6], [0, 6]], k: [0.1, 0.1], ...o });
 export function mix(out: Pose, b: Pose, w: number): Pose {
   if (w <= 0) return out; const m = (x: any, y: any): void => { for (let i = 0; i < x.length; i++) if (typeof x[i] === 'number') x[i] += (y[i] - x[i]) * w; else m(x[i], y[i]); };
-  for (const k in out) m((out as any)[k], (b as any)[k]); return out;
+  for (const k in out) if ((b as any)[k]) m((out as any)[k], (b as any)[k]); return out;
 }
 export const copy = (b: Pose): Pose => { const q = (x: any): any => (Array.isArray(x) ? x.map(q) : x), o: any = {}; for (const k in b) o[k] = q((b as any)[k]); return o; };

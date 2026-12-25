@@ -5,13 +5,13 @@ import { fromCustom, LIBRARY, resolve, soft, twinOf, usesBar, type Exercise } fr
 import { joinInto } from '../core/join';
 import { cleanLive, isEmpty, makeBackup, toData } from '../core/migrate';
 import { buildIndex, latestWeight } from '../core/stats';
-import { emptyData, type AppData, type GamePrefs, type BodyEntry, type CustomExercise, type ExercisePrefs, type Live, type Profile, type Routine, type Workout } from '../core/types';
+import { emptyData, type AppData, type GamePrefs, type BodyEntry, type CustomExercise, type ExercisePrefs, type Live, type Profile, type Routine, type WaterLog, type Workout } from '../core/types';
 import { barIn, LB_PLATES, plateKg, showKg, showVol, toUnit, withUnit, type Unit } from '../core/units';
 import { dayKey, fmtKg } from '../core/util';
 import { sweepPhotos } from './photos';
 import { openPersist, type Op, type Persist, type Snapshot, type Store } from './persist';
 
-export const routines = signal<Record<string, Routine>>({}), customs = signal<Record<string, CustomExercise>>({}), workouts = signal<Record<string, Workout>>({}), body = signal<BodyEntry[]>([]), profile = signal<Profile>(emptyData().profile), live = signal<Live | null>(null);
+export const routines = signal<Record<string, Routine>>({}), customs = signal<Record<string, CustomExercise>>({}), workouts = signal<Record<string, Workout>>({}), body = signal<BodyEntry[]>([]), profile = signal<Profile>(emptyData().profile), live = signal<Live | null>(null), water = signal<WaterLog>({});
 export const status = signal<'loading' | 'ready' | 'saving' | 'error'>('loading'), place = signal<Persist['kind']>('device'), snaps = signal<Snapshot[]>([]);
 
 export const ex = (id: string): Exercise => resolve(id, customs.value);
@@ -35,11 +35,11 @@ export function sideOf(e: Exercise, kg?: number | null): number[] | null { const
 const sideIn = (e: Exercise, kg?: number | null): number[] => { if (!kg || !usesBar(e)) return []; const { u, bar, plates } = rack(e); return platesFor(toUnit(kg, u), bar, plates).side; };
 /** «20 + 5 por lado». */
 export const sideText = (e: Exercise, kg?: number | null) => { const l = sideIn(e, kg); return l.length ? `${l.map(fmtKg).join(' + ')}${unit(e.id) === 'lb' ? ' lb' : ''} por lado` : ''; };
-export const all = (): AppData => ({ routines: routines.value, customs: customs.value, workouts: workouts.value, body: body.value, profile: profile.value, live: live.value });
+export const all = (): AppData => ({ routines: routines.value, customs: customs.value, workouts: workouts.value, body: body.value, profile: profile.value, live: live.value, water: water.value });
 
 // ---- guardado ----
 let db: Persist | null = null, timer = 0, busy: Promise<void> | null = null, fails = 0; const dirty = new Map<string, [Store, string]>(), LIVE = 'lightw.live';
-const value = (s: Store, id: string): unknown => (s === 'routines' ? routines.value[id] : s === 'customs' ? customs.value[id] : s === 'workouts' ? workouts.value[id] : id === 'body' ? body.value : id === 'profile' ? profile.value : live.value) ?? null;
+const value = (s: Store, id: string): unknown => (s === 'routines' ? routines.value[id] : s === 'customs' ? customs.value[id] : s === 'workouts' ? workouts.value[id] : id === 'body' ? body.value : id === 'profile' ? profile.value : id === 'water' ? water.value : live.value) ?? null;
 function mark(s: Store, id: string, ms = 250) { dirty.set(s + '/' + id, [s, id]); clearTimeout(timer); timer = window.setTimeout(flush, ms); }
 /** Escribe lo pendiente en una sola transacción. Si falla, reintenta sin perder nada. */
 export async function flush(): Promise<void> {
@@ -48,7 +48,7 @@ export async function flush(): Promise<void> {
 }
 function mirror() { try { if (live.value) localStorage.setItem(LIVE, JSON.stringify(live.value)); else localStorage.removeItem(LIVE); } catch { /* sin espacio: queda la copia principal */ } }
 
-function fill(d: AppData) { batch(() => { routines.value = d.routines; customs.value = d.customs; workouts.value = d.workouts; body.value = d.body; profile.value = d.profile; live.value = d.live; }); }
+function fill(d: AppData) { batch(() => { routines.value = d.routines; customs.value = d.customs; workouts.value = d.workouts; body.value = d.body; profile.value = d.profile; live.value = d.live; water.value = d.water; }); }
 export async function start(open: () => Promise<Persist> = openPersist): Promise<{ migrated: boolean }> {
   const p = await open(); place.value = p.kind; const raw: any = await p.load(); db = p; const old = !!raw && ('wo' in raw || 'rt' in raw || 'prof' in raw), d = toData(raw);
   try { const m = cleanLive(JSON.parse(localStorage.getItem(LIVE) || 'null')); if (m && (!d.live || m.updated >= d.live.updated) && !d.workouts[m.id]) d.live = m; } catch { /* espejo ilegible */ } if (d.live && d.workouts[d.live.id]) d.live = null;
@@ -56,7 +56,7 @@ export async function start(open: () => Promise<Persist> = openPersist): Promise
   db.onChange?.(async () => { if (dirty.size || busy) return; const r = await db!.load(); if (!dirty.size && r) fill(toData(r)); });
   addEventListener('visibilitychange', () => { if (document.hidden) { mirror(); flush(); } }); addEventListener('pagehide', () => { mirror(); flush(); }); void snapshot(); setTimeout(() => void sweepPhotos(new Set([...Object.values(workouts.value).flatMap(w => [w.photo, w.pre, w.post]), live.value?.photo, live.value?.pre].filter(Boolean) as string[])), 20000); return { migrated: old && !isEmpty(d) };
 }
-function markAll() { for (const id in routines.value) mark('routines', id); for (const id in customs.value) mark('customs', id); for (const id in workouts.value) mark('workouts', id); mark('kv', 'body'); mark('kv', 'profile'); mark('kv', 'live'); }
+function markAll() { for (const id in routines.value) mark('routines', id); for (const id in customs.value) mark('customs', id); for (const id in workouts.value) mark('workouts', id); mark('kv', 'body'); mark('kv', 'profile'); mark('kv', 'live'); mark('kv', 'water'); }
 
 // ---- copias automáticas (una por día, se guardan las últimas 10) ----
 export async function snapshot(force = false) { const s = db?.snapshots; if (!s) return; try { snaps.value = await s.list(); const id = dayKey(Date.now()), n = { workouts: Object.keys(workouts.value).length, routines: Object.keys(routines.value).length }; if (!n.workouts && !n.routines) return; const t = snaps.value.find(x => x.id === id); if (t && !force && t.workouts === n.workouts && t.routines === n.routines) return; await s.save(id, makeBackup(all()), n); snaps.value = await s.list(); } catch (e) { console.error('copia', e); } }
@@ -85,6 +85,7 @@ export function joinExercises(pairs: Record<string, string>) {
 }
 export function saveBody(e: BodyEntry) { const p = body.value.find(x => x.d === e.d); body.value = [...body.value.filter(x => x.d !== e.d), { ...p, ...e }].sort((a, b) => (a.d < b.d ? -1 : 1)); mark('kv', 'body'); }
 export function removeBody(d: string) { const old = body.value; body.value = old.filter(x => x.d !== d); mark('kv', 'body'); return () => { body.value = old; mark('kv', 'body'); }; }
+export function setWater(w: WaterLog) { water.value = w; mark('kv', 'water', 60); }
 export function patchProfile(p: Partial<Profile>) { profile.value = { ...profile.value, ...p }; mark('kv', 'profile'); }
 export const patchGames = (p: Partial<GamePrefs>) => patchProfile({ games: { ...profile.value.games, ...p } });
 export function patchPrefs(id: string, p: Partial<ExercisePrefs>) { const e: any = { ...profile.value.ex[id], ...p }; for (const k in e) if (e[k] == null || e[k] === '' || e[k] === false) delete e[k]; const m = { ...profile.value.ex }; if (Object.keys(e).length) m[id] = e; else delete m[id]; patchProfile({ ex: m }); }

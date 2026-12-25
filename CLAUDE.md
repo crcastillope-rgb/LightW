@@ -16,9 +16,9 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 1. `npm install` la primera vez.
 2. Cambia `src/` (o `web/`). `npm run check` revisa los tipos.
 3. Si el cambio se nota en la app, sube `version` en `package.json` (2.0.0 → 2.0.1 si es un arreglo, 2.1.0 si es algo nuevo). El caché del teléfono lleva ese número: sin subirlo, el teléfono no se entera.
-4. `npm run build` y `npm test` (unos 6 minutos). Las pruebas usan datos inventados, celulares simulados y una base de datos que vive solo en la prueba.
+4. `npm run build` y `npm test` (unos 9 minutos). Las pruebas usan datos inventados, celulares simulados y una base de datos que vive solo en la prueba.
 5. Si tocaste cómo se guardan los datos o el service worker, corre también las dos pruebas de actualización, que `npm test` se salta: `OLD=carpeta-1.5 PUB=carpeta-publicada node --test tests/pwa.test.mjs`. Las versiones anteriores se sacan del historial con `git archive`.
-6. Si tocaste el 3D o un ejercicio, sigue `src/engine/CLAUDE.md`.
+6. Si tocaste el 3D o un ejercicio, sigue `src/engine/CLAUDE.md`. Si tocaste un juego, sigue `src/arena/CLAUDE.md`.
 7. Commit en español que diga qué cambió para el usuario, con los archivos generados incluidos. Los cambios grandes van en una rama con pull request.
 
 Si algo nuevo necesita una regla, súmala aquí en su tema. Este archivo no lleva la lista de archivos ni las novedades de cada versión: eso se ve en el código y en el historial.
@@ -34,6 +34,8 @@ Si algo nuevo necesita una regla, súmala aquí en su tema. Este archivo no llev
 - **Lo que no se publica no sale del teléfono.** Ni entrenos, ni fotos, ni peso corporal. El enlace del ranking lleva solo nombre, puntos, de dónde salen y la skin (`packCard`): no le agregues pesos ni medidas. Publicar es siempre un toque de la persona, y ve antes lo que va a salir.
 - **Antes y después** (`screens/duo.tsx`). Fotos en `pre` y `post` del entreno, guardadas solo en el teléfono. No se publican solas: la persona elige cuál. El nombre es propio; no uses el de otra app.
 - **Información de salud.** Cada dato de `core/espalda.ts` y `core/cuello.ts` tiene una fuente: si cambias uno, vuelve a leerla. La app no diagnostica ni promete corregir nada. Las señales de urgencia van primero y no se acortan. El cuello es optativo y hay gente que no debe hacerlo: no lo sumes a los avisos de «Falta trabajo de…», y sus pesos suben de a 1,25 kg.
+- **Agua** (`core/agua.ts`). Hay un solo contador: lo de Hoy y lo de Comida son el mismo número. Tomar de más no da premios ni rachas, los avisos se callan al cumplir la meta y pasar de 1,4 L en una hora se advierte antes de anotar. Quien tiene una enfermedad del riñón o del corazón le pregunta la meta a su médico. Cada dato de la guía (`screens/agua.tsx`) tiene su fuente: si cambias uno, vuelve a leerla.
+- **Avisos de agua.** Con la app abierta es un mensaje, que nunca reemplaza a uno que ofrece deshacer. Recién minimizada es una notificación con «Ya lo tomé», que anota el vaso desde `web/sw.js`. Con la app cerrada una web no puede avisar: para eso está el archivo de calendario. No prometas otra cosa.
 - **Kilos y libras** (`core/units.ts`). Se guarda siempre en kilos. Para mostrar o escribir un peso usa las ayudas de `data/store.ts` (`kgText`, `volText`, `unit`), nunca «kg» escrito a mano.
 - **Juntar ejercicios** (`core/join.ts`). Si alguien creó o importó un ejercicio que ahora viene en la biblioteca (`twinOf`: se llama igual y se anota parecido), se ve con su movimiento y se ofrece juntarlo. Nunca se junta solo: la persona elige, se guarda una copia antes y se puede deshacer.
 
@@ -49,8 +51,11 @@ Si algo nuevo necesita una regla, súmala aquí en su tema. Este archivo no llev
 
 ## Juegos, puntos y skins
 - **Motivar sin castigar** (`core/motiva.ts`). Los puntos salen de la meta propia y pasarse no suma; faltar no quita nada; los premios se eligen entre tres a la vista, sin sorteos; nada se compra. Todo se calcula desde los entrenos guardados: no guardes contadores aparte. No premies entrenar de más, comer menos ni bajar de peso.
+- **El descanso manda.** Los juegos duran lo que queda de descanso, no hay «perdiste» y a los 10 segundos preparan la serie que sigue.
+- **La tía de Corre** es cariñosa: la gracia es que no se le puede arrancar. No te burles de su cuerpo ni la hagas de otra edad.
+- **Ritmo** se sacó en la 4.2. Los récords que alguien tenga se conservan (`AnyGame`), pero no se muestran.
 - **Skins** (`core/skins.ts`). Solo diseños propios: ni marcas, ni equipos, ni personajes. Las listas de piezas y colores crecen por el final, porque el código `LW-…` guarda la posición. Si cambias una pieza, `node tools/render/skins.mjs` rehace las miniaturas. La guata de Corre es una consecuencia del choque, sin textos que se burlen.
-- Si cambias cómo se mueve el personaje (carrera, salto, barrida o tropiezo), tiene que pasar `tests/juegos.test.ts` y después míralo.
+- Si cambias cómo se mueve el personaje (carrera, salto, barrida o tropiezo), tiene que pasar `tests/juegos.test.ts` y `tests/descanso.test.ts`, y después míralo.
 
 ## Comida
 - `src/screens/food.tsx` conecta el registro de ingesta con LightW: tarjeta en Hoy, página «Comida» y respaldo. Todo lo propio de LightW va ahí.

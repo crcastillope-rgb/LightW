@@ -9,9 +9,13 @@ export type Field = 'kg' | 'reps' | 'secs' | 'mins' | 'km';
 
 export interface SetData { kind: SetKind; kg?: number; reps?: number; secs?: number; mins?: number; km?: number; /** repeticiones que quedaban en reserva */ rir?: number }
 export interface WorkoutItem { ex: string; note?: string; ss?: number; sets: SetData[] }
-export type GameId = 'corre' | 'pega' | 'ritmo';
+/** Juegos del descanso, en el orden en que se muestran. */
+export const GAME_IDS = ['corre', 'salta', 'penal', 'quemada', 'pega'] as const;
+export type GameId = (typeof GAME_IDS)[number];
+/** «ritmo» se sacó en la 4.2: lo que alguien ya había jugado se conserva, pero no se muestra. */
+export type AnyGame = GameId | 'ritmo';
 /** Un descanso hecho dentro de la app: segundos que pasaron entre el aviso y volver, y qué se jugó. */
-export interface RestLog { late: number; g?: GameId; pts?: number; reto?: boolean }
+export interface RestLog { late: number; g?: AnyGame; pts?: number; reto?: boolean }
 export interface Workout { id: string; name: string; rid?: string; start: number; end: number; /** hora de la última serie */ last?: number; note?: string; items: WorkoutItem[]; /** series hechas ÷ series planificadas */ done?: number; rests?: RestLog[]; /** foto guardada en el teléfono */ photo?: string; /** fotos de antes y después: cómo llegaste y cómo saliste */ pre?: string; post?: string }
 
 export interface RoutineItem { ex: string; /** segundos; vacío = el de Ajustes */ rest?: number; /** rango de repeticiones, ej. «8–12» */ range?: string; note?: string; ss?: number; sets: SetData[] }
@@ -28,13 +32,18 @@ export interface ExercisePrefs { note?: string; bar?: number; step?: number; fav
 /** Un peso, unas repeticiones o un tiempo que quieres alcanzar en un ejercicio. */
 export interface Goal { id: string; ex: string; kg?: number; reps?: number; secs?: number; created: number }
 /** Juegos del descanso: encendidos, si se abren solos, el último y tus récords. */
-export interface GamePrefs { on: boolean; auto: boolean; sound: boolean; last?: GameId; best: Partial<Record<GameId, number>>; seen: GameId[] }
-export interface Profile { rest: number; goal: number; sound: boolean; haptics: boolean; notify: boolean; awake: boolean; coach: boolean; rir: boolean; motion: 'auto' | 'less'; bar: number; plates: number[]; /** en qué se escriben y se muestran los pesos; se guardan siempre en kg */ unit?: Unit; /** discos en libras que hay en el gimnasio */ platesLb?: number[]; backup?: number; ex: Record<string, ExercisePrefs>; imported?: string; seen?: string; name?: string; goals?: Goal[]; games: GamePrefs; /** tu personaje, sus skins y las piezas ganadas */ me?: Persona; /** ranking con amigos que se pasan su semana por enlace */ league?: League; /** no ofrecer la foto de antes y después */ noDuo?: boolean }
+export interface GamePrefs { on: boolean; auto: boolean; sound: boolean; last?: GameId; best: Partial<Record<AnyGame, number>>; seen: AnyGame[] }
+export interface Profile { rest: number; goal: number; sound: boolean; haptics: boolean; notify: boolean; awake: boolean; coach: boolean; rir: boolean; motion: 'auto' | 'less'; bar: number; plates: number[]; /** en qué se escriben y se muestran los pesos; se guardan siempre en kg */ unit?: Unit; /** discos en libras que hay en el gimnasio */ platesLb?: number[]; backup?: number; ex: Record<string, ExercisePrefs>; imported?: string; seen?: string; name?: string; goals?: Goal[]; games: GamePrefs; water?: WaterPrefs; /** tu personaje, sus skins y las piezas ganadas */ me?: Persona; /** ranking con amigos que se pasan su semana por enlace */ league?: League; /** no ofrecer la foto de antes y después */ noDuo?: boolean }
 
-export interface AppData { routines: Record<string, Routine>; customs: Record<string, CustomExercise>; workouts: Record<string, Workout>; body: BodyEntry[]; profile: Profile; live: Live | null }
+/** Agua de un día: total en ml y, en los últimos días, cada vez que tomó: [minuto del día, ml]. */
+export interface WaterDay { ml: number; l?: [number, number][] }
+export type WaterLog = Record<string, WaterDay>;
+/** `goal` = meta propia (si falta, la recomendada); `train` = sumar medio litro si entrena; `every` = minutos entre avisos, 0 no avisa; `from` y `to` = minutos del día; `gym` = minutos entre sorbos al entrenar, 0 no avisa */
+export interface WaterPrefs { on: boolean; goal?: number; train: boolean; cup: number; every: number; from: number; to: number; gym: number }
+export interface AppData { routines: Record<string, Routine>; customs: Record<string, CustomExercise>; workouts: Record<string, Workout>; body: BodyEntry[]; profile: Profile; live: Live | null; /** agua por día */ water: WaterLog }
 export const DEFAULT_GAMES: GamePrefs = { on: true, auto: false, sound: true, best: {}, seen: [] };
 export const DEFAULT_PROFILE: Profile = { rest: 90, goal: 5, sound: true, haptics: true, notify: false, awake: true, coach: true, rir: false, motion: 'auto', bar: 20, plates: [25, 20, 15, 10, 5, 2.5, 1.25], ex: {}, games: DEFAULT_GAMES };
-export const emptyData = (): AppData => ({ routines: {}, customs: {}, workouts: {}, body: [], profile: { ...DEFAULT_PROFILE, ex: {}, games: { ...DEFAULT_GAMES, best: {}, seen: [] } }, live: null });
+export const emptyData = (): AppData => ({ routines: {}, customs: {}, workouts: {}, body: [], profile: { ...DEFAULT_PROFILE, ex: {}, games: { ...DEFAULT_GAMES, best: {}, seen: [] } }, live: null, water: {} });
 export const FIELDS: Record<Metric, Field[]> = { weight: ['kg', 'reps'], body: ['kg', 'reps'], time: ['secs'], cardio: ['mins', 'km'] };
 /** Lo mínimo para dar por hecha una serie. */
 export const NEEDS: Record<Metric, Field[]> = { weight: ['kg', 'reps'], body: ['reps'], time: ['secs'], cardio: ['mins'] };

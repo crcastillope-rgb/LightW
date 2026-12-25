@@ -1,11 +1,12 @@
 /** Un entreno guardado: nota, récords, músculos y series. Es la pantalla del cierre y también la del historial. */
 import { useMemo } from 'preact/hooks';
+import { amount, during } from '../core/agua';
 import { gradeOf, gradeText, gradeWhy, gradeWord } from '../core/grade';
 import { goalsOf } from '../core/goals';
 import { isWork, score, workSets } from '../core/stats';
 import type { Workout } from '../core/types';
-import { cap, clone, duration, fmt0, fmtDate, fmtTime, plural, uid, clamp, HOUR } from '../core/util';
-import { bodyWeight, ex, index, nextOrder, profile, removeWorkout, routines, saveRoutine, saveWorkout, unit, volText, workouts } from '../data/store';
+import { dayKey, cap, clone, duration, fmt0, fmtDate, fmtTime, plural, uid, clamp, HOUR } from '../core/util';
+import { bodyWeight, ex, index, nextOrder, profile, removeWorkout, routines, saveRoutine, saveWorkout, unit, volText, water, workouts } from '../data/store';
 import { applyToRoutine, differs, setText } from '../data/session';
 import { BodyMap } from '../ui/bodymap';
 import { ask, Button, CountUp, cx, fit, Icon, IconButton, menu, nice, PageTop, prompt, Section, SheetTop, Stepper, toast } from '../ui/kit';
@@ -16,7 +17,8 @@ import { SetTable, type SetsApi } from '../ui/sets';
 import { openExercise, pickExercises } from './exercises';
 import { startItems } from './logger';
 import { onTime, platesOf } from '../core/motiva';
-import { DayBar, GAMES } from '../games/rest';
+import { infoOf } from '../games/lista';
+import { DayBar } from '../games/rest';
 import { dropPhoto, usePhoto } from '../data/photos';
 import { prText, workPaint } from '../share/cards';
 import { photoFor } from './camera';
@@ -45,7 +47,7 @@ function Summary({ id, fresh }: { id: string; fresh: boolean }) {
     {prs.length > 0 && <Section title={plural(prs.length, 'récord', 'récords')}><div class="prs">{prs.map((p, i) => { const [a, b] = prText(p); return <button type="button" class={cx('pr', fresh && 'in')} style={{ '--d': 500 + i * 110 + 'ms' }} onClick={() => openExercise(p.ex)}><Icon n="trophy" s={24} /><span><b>{ex(p.ex).name}</b><small>{b}</small></span><em>{a}</em></button>; })}</div></Section>}
     {diff && r && <div class="tip"><p><b>Hoy hiciste cambios.</b> ¿Los dejo guardados en tu rutina «{nice(r.name)}»?</p><Button kind="paper" onClick={() => { applyToRoutine(w); toast('Rutina actualizada'); }}>Actualizar rutina</Button></div>}{fresh && !w.rid && <div class="tip"><p><b>¿Te gustó este entreno?</b> Guárdalo como rutina para repetirlo.</p><Button kind="paper" onClick={saveAs}>Guardar rutina</Button></div>}
     {fresh && <div class="sm-a">{!w.photo && !w.pre && !w.post && profile.value.noDuo && <Button big wide icon="camera" onClick={() => void photoFor(id)}>Agregar una foto</Button>}<div class="row two"><Button kind="main" big icon="share" onClick={() => openShare(id)}>Compartir</Button>{socialOn() ? <Button kind="paper" big icon="gente" onClick={() => composeCard({ kind: 'entreno', id })}>Publicar</Button> : <Button big onClick={() => close(layer!)}>Listo</Button>}</div></div>}
-    {w.photo && <Shot id={w.photo} wid={id} />}{!!w.rests?.length && <Section title="Descansos"><div class="rs-c"><DayBar n={platesOf(w.rests)} /><p>{onTime(w.rests) === w.rests.length ? <>Volviste a tiempo en <b>todos los descansos</b> que hiciste en la app.</> : <>Volviste a tiempo en <b>{onTime(w.rests)} de {plural(w.rests.length, 'descanso', 'descansos')}</b>.</>}{(() => { const b = w.rests!.filter(x => x.g).sort((a, c) => (c.pts || 0) - (a.pts || 0))[0]; return b ? ` Lo mejor: ${fmt0(b.pts || 0)}${GAMES[b.g!].unit} en ${GAMES[b.g!].name}.` : ''; })()}</p></div></Section>}
+    {w.photo && <Shot id={w.photo} wid={id} />}{!!w.rests?.length && <Section title="Descansos"><div class="rs-c"><DayBar n={platesOf(w.rests)} /><p>{onTime(w.rests) === w.rests.length ? <>Volviste a tiempo en <b>todos los descansos</b> que hiciste en la app.</> : <>Volviste a tiempo en <b>{onTime(w.rests)} de {plural(w.rests.length, 'descanso', 'descansos')}</b>.</>}{(() => { const b = w.rests!.filter(x => x.g).sort((a, c) => (c.pts || 0) - (a.pts || 0))[0]; return b ? ` Lo mejor: ${fmt0(b.pts || 0)}${infoOf(b.g!).unit} en ${infoOf(b.g!).name}.` : ''; })()}{(() => { const a = during(water.value, w.start, w.end, dayKey); return a ? ` Tomaste ${amount(a)} de agua.` : ''; })()}</p></div></Section>}
     {w.note && <p class="note">{w.note}</p>}<Section title={plural(w.items.length, 'ejercicio', 'ejercicios')}><div class="wo">{w.items.map(it => { const e = ex(it.ex), before = ix.byEx.get(it.ex)?.find(x => x.t < w.start), top = Math.max(0, ...it.sets.filter(isWork).map(s => score(e.metric, s, bodyWeight.value))), d = before && before.score && top ? top / before.score - 1 : null, pr = prs.find(p => p.ex === it.ex); return <button type="button" class="wo-i" data-card onClick={q => openExercise(it.ex, q.currentTarget)}><Pic e={e} /><span><b>{e.name}</b><span class="tags">{it.sets.map(s => <i class={cx(!isWork(s) && 'wu', pr && s.kg === pr.set.kg && s.reps === pr.set.reps && s.secs === pr.set.secs && 'gold')}>{setText(e, s)}</i>)}</span>{it.note && <small>{it.note}</small>}</span>{d != null && Math.abs(d) > 0.004 && <em class={d > 0 ? 'up' : 'dn'}>{d > 0 ? '+' : '−'}{Math.max(1, Math.round(Math.abs(d) * 100))} %</em>}</button>; })}</div></Section></div></>;
 }
 /** Foto del entreno, guardada en este teléfono. */

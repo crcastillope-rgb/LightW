@@ -2,6 +2,8 @@
 import { toast } from './kit';
 import { signal, effect } from '@preact/signals';
 import { live, editLive, flush, profile, setLive, ex } from '../data/store';
+import { nudgeIn, sipNow, waterGoal, waterPrefs, waterToday } from '../data/agua';
+import { litres } from '../core/agua';
 import { nextSet, setTag } from '../data/session';
 import { clone, dayKey } from '../core/util';
 import { buzz } from './motion';
@@ -27,11 +29,18 @@ export function setupRest() {
   let last = 0; effect(() => { const r = live.value?.rest, end = r?.end || 0; if (end === last) return; last = end; clearTimeout(endT); hush(); sync(); const left = end - Date.now(); if (left <= 0) return; beepIn(left / 1000); endT = window.setTimeout(() => { buzz('pr'); setTimeout(() => { if (live.value?.rest?.end === end) editLive(l => (l.rest = null)); }, 2500); }, left); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) sync(true); else clear(); });
 }
+/** Aviso de agua. Con la app a la vista es un mensaje dentro de ella; si no, una notificación con un botón que anota el vaso. */
+export function tellWater(inApp: () => void) { if (!document.hidden) { inApp(); return; } if (notifyOn() && reg?.active) try { reg.active.postMessage({ t: 'agua', at: Date.now(), ...glass() }); } catch { /* sin aviso */ } }
+const glass = () => ({ ml: waterPrefs.peek().cup, text: `Llevas ${litres(waterToday()?.ml || 0)} de ${litres(waterGoal())} L` });
+/** Al salir de la app, si el próximo aviso está cerca se lo deja encargado al navegador; al volver, se quita. */
+export function setupWater() {
+  document.addEventListener('visibilitychange', () => { if (!notifyOn() || !reg?.active) return; const w = document.hidden ? nudgeIn() : null; try { reg.active.postMessage({ t: 'agua', at: w != null && w < 15 * 6e4 ? Date.now() + w : 0, ...glass() }); } catch { /* sin aviso */ } if (!document.hidden) reg.getNotifications?.({ tag: 'agua' }).then(l => l.forEach(n => n.close())).catch(() => {}); });
+}
 
 // ---- service worker: aviso del descanso y actualizaciones ----
 export const updateReady = signal(false), installer = signal<any>(null); let reg: ServiceWorkerRegistration | null = null, sig = '';
 export const notifyOn = () => canNotify && Notification.permission === 'granted' && profile.value.notify;
-function sync(force = false) { if (!canNotify || !reg?.active) return; const l = live.value, end = notifyOn() && l?.rest ? l.rest.end : 0; let nx = ''; if (end && l) { const n = nextSet(l, l.rest!.i, l.rest!.j); if (n) nx = ex(l.items[n[0]].ex).name + ', ' + setTag(l.items[n[0]].sets, n[1], true); } const s = end + '|' + nx; if (!force && s === sig) return; sig = s; try { reg.active.postMessage({ t: 'rest', end, nx }); } catch { /* sin aviso */ } }
+function sync(force = false) { if (!canNotify || !reg?.active) return; const l = live.value, end = notifyOn() && l?.rest ? l.rest.end : 0; let nx = ''; if (end && l) { const n = nextSet(l, l.rest!.i, l.rest!.j); if (n) nx = ex(l.items[n[0]].ex).name + ', ' + setTag(l.items[n[0]].sets, n[1], true); } const tip = end && sipNow() ? 'Toma unos sorbos de agua.' : '', s = end + '|' + nx + '|' + tip; if (!force && s === sig) return; sig = s; try { reg.active.postMessage({ t: 'rest', end, nx, tip }); } catch { /* sin aviso */ } }
 function clear() { reg?.getNotifications?.({ tag: 'rest' }).then(l => l.forEach(n => n.close())).catch(() => {}); }
 export async function askNotify(): Promise<boolean> { if (!canNotify) return false; try { return (await Notification.requestPermission()) === 'granted'; } catch { return false; } }
 export function setupApp() {
