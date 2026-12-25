@@ -7,7 +7,7 @@ async function store(c, p) {
   const r = await fetch(new Request(new URL(p, SC), { cache: 'reload' })); if (!r.ok) throw new Error(p); return c.put(k, r);
 }
 self.addEventListener('install', e => e.waitUntil((async () => { const c = await caches.open(V), l = Object.keys(F); await Promise.all(l.filter(p => F[p][1]).map(p => store(c, p))); await Promise.all(l.filter(p => !F[p][1]).map(p => store(c, p).catch(() => {}))); })()));
-self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k !== V) await caches.delete(k); await self.clients.claim(); })()));
+self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k !== V && k !== 'lightw-fotos-red') await caches.delete(k); await self.clients.claim(); })()));
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || !u.href.startsWith(SC)) return; const p = r.mode === 'navigate' ? 'index.html' : u.pathname.slice(new URL(SC).pathname.length); if (!F[p]) return;
   e.respondWith((async () => { const c = await caches.open(V), m = await c.match(key(p)); if (m) return m; const x = await fetch(r); if (x.ok && x.status === 200 && r.mode !== 'navigate') c.put(key(p), x.clone()); return x; })());

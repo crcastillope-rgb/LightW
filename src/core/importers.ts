@@ -1,5 +1,6 @@
 /** Trae entrenos desde Hevy o Strong (.csv o .xlsx) y arma las rutinas con lo que la persona hace hoy. */
-import { ALIAS } from './exercises';
+import { fromUnit } from './units';
+import { BY_ID, byName } from './exercises';
 import type { AppData, CustomExercise, Metric, Routine, SetData, Workout } from './types';
 import { dayKey, norm, parseNum, uid, weekday } from './util';
 
@@ -41,7 +42,7 @@ export function importRows(rows: any[][], d: AppData, makeRoutines = true): Impo
   const at = (r: any[], i: number) => (i >= 0 ? r[i] : undefined), groups = new Map<string, { t: number; name: string; rows: any[][] }>(); for (const r of R.slice(1)) { const t = parseDate(r[C.start]); if (!Number.isFinite(t) || !r[C.ex]) continue; const name = String(at(r, C.title) || 'Entreno').trim(), k = name + '|' + t; if (!groups.has(k)) groups.set(k, { t, name, rows: [] }); groups.get(k)!.rows.push(r); }
   const byEx = new Map<string, any[][]>(); for (const g of groups.values()) for (const r of g.rows) { const k = norm(r[C.ex]); byEx.set(k, [...(byEx.get(k) || []), r]); }
   const customs: CustomExercise[] = [], made = new Map<string, string>(), metric = new Map<string, Metric>(), idOf = (raw: string): string => {
-    const k = norm(raw), a = ALIAS.get(k) || ALIAS.get(norm(raw.replace(/\(.*?\)/g, ''))); if (a) return a; for (const c of Object.values(d.customs)) if (norm(c.name) === k) return c.id; const m = made.get(k); if (m) return m;
+    const k = norm(raw), a = byName(raw); if (a) return a; for (const c of Object.values(d.customs)) if (norm(c.name) === k) return c.id; const m = made.get(k); if (m) return m;
     const has = (i: number) => (byEx.get(k) || []).some(r => (parseNum(at(r, i)) || 0) > 0), id = 'c' + uid(), mt: Metric = has(C.dur) && !has(C.reps) ? (has(C.km) || has(C.mi) ? 'cardio' : 'time') : has(C.km) || has(C.mi) ? 'cardio' : has(C.reps) && !has(C.kg) && !has(C.lb) ? 'body' : 'weight'; customs.push({ id, name: raw.trim(), group: 'otro', metric: mt, muscles: [], note: 'Importado' }); metric.set(id, mt); made.set(k, id); return id;
   };
   const workouts: Workout[] = []; let skipped = 0; for (const g of groups.values()) {
@@ -49,12 +50,11 @@ export function importRows(rows: any[][], d: AppData, makeRoutines = true): Impo
     const w: Workout = { id: uid(), name: g.name, start: g.t, end: end > g.t ? end : g.t + 36e5, items: [] }; if (at(r0, C.desc)) w.note = String(at(r0, C.desc));
     for (const r of g.rows) {
       const id = idOf(String(r[C.ex])); let it = w.items[w.items.length - 1]; if (!it || it.ex !== id) { it = { ex: id, sets: [] }; if (at(r, C.note)) it.note = String(at(r, C.note)); const ss = parseNum(at(r, C.ss)); if (ss != null) it.ss = ss + 1; w.items.push(it); }
-      const s: SetData = { kind: 'normal' }, t = norm(at(r, C.type)); s.kind = t.startsWith('warm') || t === 'w' ? 'warmup' : t.startsWith('fail') || t === 'f' ? 'failure' : t.startsWith('drop') || t === 'd' ? 'drop' : 'normal'; let kg = parseNum(at(r, C.kg)); if (kg == null) { const lb = parseNum(at(r, C.lb)); if (lb != null) kg = Math.round(lb * 0.453592 * 10) / 10; } let km = parseNum(at(r, C.km)); if (km == null) { const mi = parseNum(at(r, C.mi)); if (mi != null) km = Math.round(mi * 1.609344 * 100) / 100; }
-      const secs = parseNum(at(r, C.dur)), reps = parseNum(at(r, C.reps)), rpe = parseNum(at(r, C.rpe)), mt = metric.get(id); if (kg) s.kg = kg; if (reps != null) s.reps = Math.round(reps); if (rpe != null && rpe >= 5) s.rir = Math.round(10 - rpe); if (secs) { if (mt === 'cardio' || CARDIO.has(id)) s.mins = Math.round(secs / 6) / 10; else s.secs = Math.round(secs); } if (km) s.km = km; it.sets.push(s);
+      const s: SetData = { kind: 'normal' }, t = norm(at(r, C.type)); s.kind = t.startsWith('warm') || t === 'w' ? 'warmup' : t.startsWith('fail') || t === 'f' ? 'failure' : t.startsWith('drop') || t === 'd' ? 'drop' : 'normal'; let kg = parseNum(at(r, C.kg)); if (kg == null) { const lb = parseNum(at(r, C.lb)); if (lb != null) kg = fromUnit(lb, 'lb'); } let km = parseNum(at(r, C.km)); if (km == null) { const mi = parseNum(at(r, C.mi)); if (mi != null) km = Math.round(mi * 1.609344 * 100) / 100; }
+      const secs = parseNum(at(r, C.dur)), reps = parseNum(at(r, C.reps)), rpe = parseNum(at(r, C.rpe)), mt = metric.get(id); if (kg) s.kg = kg; if (reps != null) s.reps = Math.round(reps); if (rpe != null && rpe >= 5) s.rir = Math.round(10 - rpe); if (secs) { if (mt === 'cardio' || BY_ID.get(id)?.metric === 'cardio') s.mins = Math.round(secs / 6) / 10; else s.secs = Math.round(secs); } if (km) s.km = km; it.sets.push(s);
     } w.items = w.items.filter(i => i.sets.length); if (w.items.length) workouts.push(w);
   } workouts.sort((a, b) => b.start - a.start); const { routines, links } = routinesFrom(workouts, d, makeRoutines); return { workouts, customs, routines, links, skipped, from: workouts[workouts.length - 1]?.start, to: workouts[0]?.start };
 }
-const CARDIO = new Set(['bike', 'run', 'stair', 'boxing']);
 /** Arma una rutina por cada nombre de entreno: las que se usan hoy quedan con sus días; las viejas, aparte. */
 export function routinesFrom(ws: Workout[], d: AppData, create: boolean) {
   const routines: Routine[] = [], links: Record<string, string> = {}, by = new Map<string, Workout[]>(); for (const w of ws) { const k = norm(w.name); by.set(k, [...(by.get(k) || []), w]); } if (!by.size) return { routines, links };

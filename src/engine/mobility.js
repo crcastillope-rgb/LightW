@@ -1,0 +1,51 @@
+// Movilidad y postura: ejercicios de espalda y hombros que se hacen de pie, en el piso o de lado.
+// El movimiento de cada uno está en rigs/movilidad.ts.
+// Las dosis y cuidados salen de guías clínicas: ver src/core/espalda.ts, que tiene las fuentes.
+
+const MOB = [
+{id:'side_stretch',n:'Estiramiento lateral de pie',g:'movilidad',q:'Peso corporal',ty:'t',one:1,m:['espalda'],m2:['abdomen'],
+ al:['estiramiento lateral','estiramiento del dorsal ancho','estiramiento de dorsal','standing side stretch','lat stretch','side bend stretch'],
+ a:{c:['Toma tu muñeca e inclínate hacia ese lado','Vuelve al centro despacio'],d:[1.8,1.5],hold:[.4,1.8]},
+ s:['De pie, pies al ancho de la cadera y brazos arriba.','Toma una muñeca con la otra mano.','Inclínate hacia el lado de la mano que tira, hasta sentir que se estira el costado.','Aguanta respirando normal, vuelve al centro y cambia de lado.'],
+ e:['Irte hacia adelante o girar el tronco.','Tirar con fuerza: se tiene que sentir estirado, no doler.']},
+{id:'open_book',n:'Libro abierto (giro de espalda)',g:'movilidad',q:'Colchoneta',ty:'bw',one:1,m:['espalda_media','oblicuos'],m2:['pecho','lumbar'],
+ al:['libro abierto','rotación torácica','rotacion toracica acostado','open book','thoracic rotation','book opening'],
+ a:{c:['Abre el brazo de arriba y síguelo con la mirada','Vuelve despacio a juntar las manos'],d:[2.2,2],hold:[.4,1.2]},
+ s:['Acuéstate de lado con la cabeza apoyada y las rodillas dobladas en 90°.','Estira los dos brazos adelante, con las palmas juntas.','Abre el brazo de arriba hacia atrás, girando el pecho y siguiendo la mano con la mirada.','Llega hasta donde puedas sin dolor y vuelve despacio. Después cambia de lado.'],
+ e:['Despegar las rodillas o girar la cadera.','Forzar para tocar el piso: no hace falta.']},
+{id:'cat_camel',n:'Gato y camello',g:'movilidad',q:'Colchoneta',ty:'bw',m:['lumbar'],m2:['abdomen','espalda_media'],
+ al:['gato-camello','gato camello','gato vaca','cat camel','cat cow','cat-cow','cat stretch','estiramiento del gato'],
+ a:{c:['Redondea la espalda y baja la cabeza','Hunde la espalda y levanta la mirada'],d:[2,2],hold:[.6,.6]},
+ s:['Ponte en cuatro apoyos: manos bajo los hombros y rodillas bajo la cadera.','Redondea la espalda hacia el techo y deja caer la cabeza.','Después baja la guata, levanta el pecho y mira un poco hacia adelante.','Pasa de una posición a otra lento, al ritmo de tu respiración.'],
+ e:['Llegar al tope con fuerza: el rango tiene que ser cómodo.','Doblar los codos.']},
+{id:'bird_dog',n:'Pájaro-perro (bird dog)',g:'movilidad',q:'Colchoneta',ty:'bw',one:1,m:['lumbar','gluteo_mayor'],m2:['abdomen','hombro'],
+ al:['pajaro perro','bird dog','bird-dog','perro de caza','superman en cuatro apoyos','quadruped arm and leg raise'],
+ a:{seq:1,kp:.3,c:['Estira un brazo y la pierna contraria','Aguanta 5 segundos sin mover la cadera','Vuelve lento','Ahora el otro lado','Aguanta 5 segundos sin mover la cadera','Vuelve lento'],d:[1.4,1.6,1.3,1.4,1.6,1.3]},
+ s:['Ponte en cuatro apoyos con la espalda derecha.','Aprieta el abdomen y estira un brazo adelante y la pierna contraria atrás.','Aguanta 5 segundos con la cadera quieta, vuelve lento y cambia de lado.'],
+ e:['Arquear la espalda por subir mucho la pierna.','Dejar que la cadera gire.']},
+{id:'scap_squeeze',n:'Juntar escápulas',g:'movilidad',q:'Peso corporal',ty:'bw',m:['espalda_media','trap_med'],m2:['trap_inf','delt_post'],
+ al:['retracción escapular','retraccion escapular','apretar escápulas','shoulder blade squeeze','scapular retraction','scapular squeeze'],
+ a:{c:['Junta las escápulas atrás y abajo','Suelta despacio'],d:[1.3,1.3],hold:[.4,1.8]},
+ s:['Siéntate o párate derecho, con los brazos sueltos.','Lleva los hombros atrás y abajo, como si apretaras un lápiz entre las escápulas.','Aguanta 5 segundos y suelta despacio.'],
+ e:['Subir los hombros hacia las orejas.','Sacar el pecho arqueando la espalda baja.']},
+{id:'band_er',n:'Rotación externa con banda',g:'movilidad',q:'Banda elástica',ty:'bw',m:['delt_post','espalda_media'],m2:['trap_med','trap_inf'],
+ al:['rotación externa con banda elástica','rotacion externa','rotación externa de hombros','band external rotation','band pull external rotation','shoulder external rotation'],
+ a:{c:['Separa las manos sin despegar los codos','Vuelve lento, sin soltar la banda'],d:[1.2,1.7],hold:[.3,.7]},
+ s:['Toma la banda con las palmas hacia arriba y los codos doblados en 90°, pegados al cuerpo.','Separa las manos girando los brazos hacia afuera, mientras juntas las escápulas.','Vuelve lento, sin que la banda te gane.'],
+ e:['Despegar los codos del cuerpo.','Usar una banda tan dura que tengas que doblar las muñecas.']},
+{id:'pelvic_tilt',n:'Inclinación de pelvis',g:'movilidad',q:'Colchoneta',ty:'bw',m:['recto_abd'],m2:['gluteo_mayor','oblicuos'],
+ al:['inclinaciones pélvicas','inclinacion pelvica','báscula pélvica','bascula pelvica','pelvic tilt','basculación pélvica'],
+ a:{c:['Aprieta el abdomen y pega la espalda baja al piso','Suelta despacio'],d:[1.3,1.3],hold:[.4,1.8]},
+ s:['Acuéstate boca arriba con las rodillas dobladas y los pies apoyados.','Aprieta el abdomen y lleva la pelvis hacia ti, hasta pegar la espalda baja al piso.','Aguanta 5 segundos respirando y suelta.'],
+ e:['Aguantar la respiración.','Empujar con las piernas en vez del abdomen.']},
+];
+const MOB_ROLES = {
+ side_stretch:{m:['dorsal'],m2:['oblicuos','lumbar'],m3:['tri_larga']},
+ open_book:{m:['espalda_media','oblicuos'],m2:['pecho_med','pecho_sup','lumbar'],m3:['delt_post']},
+ cat_camel:{m:['lumbar'],m2:['recto_abd','espalda_media','oblicuos'],m3:['serrato']},
+ bird_dog:{m:['lumbar','gluteo_mayor'],m2:['abdomen','delt_ant','trap_inf'],m3:['espalda_media','femoral','serrato']},
+ scap_squeeze:{m:['espalda_media','trap_med'],m2:['trap_inf','delt_post'],m3:[]},
+ band_er:{m:['delt_post','espalda_media'],m2:['trap_med','trap_inf'],m3:['antebrazo']},
+ pelvic_tilt:{m:['recto_abd'],m2:['gluteo_mayor','oblicuos'],m3:[]},
+};
+export { MOB, MOB_ROLES };

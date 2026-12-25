@@ -5,14 +5,14 @@ export interface AthleteMeta { bones: string[]; joints: Record<string, [number, 
 export interface Athlete { meta: AthleteMeta; geo: Record<string, THREE.BufferGeometry>; maps: THREE.Texture; ids: THREE.Texture }
 
 const TYPES: Record<string, any> = { uint16: Uint16Array, int16: Int16Array, uint8: Uint8Array, uint32: Uint32Array };
-function decode(b64: string): ArrayBuffer {
+export function decode(b64: string): ArrayBuffer {
   const u8 = (Uint8Array as any).fromBase64; if (u8) return u8.call(Uint8Array, b64).buffer;
   const t = atob(b64), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u.buffer;
 }
 function image(url: string): Promise<HTMLImageElement> {
   return new Promise((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => ok(i); i.onerror = () => no(new Error('imagen ' + url)); i.src = url; });
 }
-function geometry(meta: AthleteMeta, buf: ArrayBuffer, name: string): THREE.BufferGeometry {
+export function geometry(meta: AthleteMeta, buf: ArrayBuffer, name: string): THREE.BufferGeometry {
   const L = meta.layout, at = (k: string) => { const l = L[name + '.' + k]; return l && new TYPES[l.t](buf, l.o, l.n * l.c); };
   const g = new THREE.BufferGeometry(), p = L[name + '.pos'], q = at('pos')!, pos = new Float32Array(p.n * 3);
   for (let i = 0; i < pos.length; i++) { const k = i % 3; pos[i] = p.lo![k] + (q[i] / 65535) * (p.hi![k] - p.lo![k]); }
