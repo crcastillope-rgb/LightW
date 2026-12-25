@@ -7,7 +7,8 @@ Mi registro de gimnasio. Se usa como app en el teléfono, funciona sin internet 
 ## Qué hace
 - **Hoy:** qué toca, qué peso intentar en cada ejercicio y cómo va la semana.
 - **Entrenar:** un botón grande marca la serie que sigue; teclado propio con discos por lado, descanso con aviso, superseries, calentamiento y cronómetro para lo que se aguanta.
-- **Descansar:** tres juegos que duran lo mismo que tu descanso y te devuelven a tu serie a tiempo.
+- **Descansar:** cinco juegos (Corre, Trampolín, Penales, Quemadas y Pega) que duran lo mismo que tu descanso y te devuelven a tu serie a tiempo.
+- **Agua:** un botón para sumar cada vaso, tu meta del día, avisos y unos sorbos entre series, con una guía de lo que se sabe y sus fuentes.
 - **Tu semana:** puntos por cumplir tu propia meta, volver a tiempo y tres misiones que cambian cada lunes.
 - **Tu personaje:** un generador de skins para los juegos y una pieza a elección por cada día entrenado.
 - **Ranking con amigos:** cada uno manda su semana con un enlace. No hacen falta cuentas.

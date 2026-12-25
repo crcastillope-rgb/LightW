@@ -57,3 +57,47 @@ export class Bits {
   step(dt: number, dx = 0) { this.P.forEach((p, i) => { if (p.t >= p.T) { if (p.s) { p.s = 0; this.mesh.setMatrixAt(i, Mx.makeScale(0, 0, 0)); } return; } p.t += dt; p.vy -= p.g * dt; p.x += (p.vx - dx) * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < 1.5 && p.g > 0) { p.y = 1.5; p.vy *= -0.35; p.vx *= 0.7; p.vz *= 0.7; } p.r += p.w * dt; const k = p.s * Math.min(1, (p.T - p.t) / (p.T * 0.4)); this.mesh.setMatrixAt(i, Mx.compose(V.set(p.x, p.y, p.z), Qx.setFromEuler(Ex.set(p.r, p.r * 0.7, p.r * 1.3)), Sx.set(k, k, k))); }); this.mesh.instanceMatrix.needsUpdate = true; }
 }
 const C = new THREE.Color();
+
+/** Cielo del póster: degradado, sol con anillos que baja como un reloj y, si uno sube mucho, noche con estrellas. */
+export class Sky {
+  u: Record<string, { value: any }>; private m: THREE.ShaderMaterial;
+  constructor(scene: THREE.Scene) {
+    this.m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, fog: false, uniforms: { uH: { value: 0.2 }, uSun: { value: new THREE.Vector3(0, 0.3, 0.2) }, uAsp: { value: 0.5 }, uC: { value: ['#150b28', '#3b2090', '#8a3fae', '#ff6f70', '#ff5263', '#ffb1a6'].map(lin) }, uGold: { value: 0 }, uAlt: { value: 0 }, uTw: { value: 0 } }, vertexShader: 'varying vec2 p; void main(){ p=position.xy; gl_Position=vec4(position.xy,1.0,1.0); }',
+      fragmentShader: `varying vec2 p; uniform float uH,uAsp,uGold,uAlt,uTw; uniform vec3 uSun; uniform vec3 uC[6];
+float h2(vec2 q){ return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453); }
+void main(){ float y=(p.y-uH)/(1.0-min(uH,0.9)); float a=uAlt; vec3 c=mix(uC[2],uC[1],smoothstep(0.0,mix(0.42,0.2,a),y)); c=mix(c,uC[0],smoothstep(mix(0.3,0.06,a),mix(1.0,0.5,a),y)); c=mix(uC[3],c,smoothstep(-0.02,mix(0.2,0.11,a),y));
+if(a>0.02){ vec2 g=vec2(p.x*uAsp,p.y-uH)*26.0, i=floor(g), f=fract(g)-0.5; float n=h2(i); vec2 o=(vec2(h2(i+3.0),h2(i+7.0))-0.5)*0.7; float s=smoothstep(0.09*(0.5+n),0.0,length(f-o))*step(0.62,n); c+=vec3(0.95,0.9,1.0)*s*a*smoothstep(0.08,0.4,y)*(0.7+0.3*sin(uTw*2.0+n*60.0)); }
+vec2 q=vec2((p.x-uSun.x)*uAsp,p.y-uSun.y); float d=length(q)/uSun.z; float w=fwidth(d);
+vec3 s=mix(uC[5],uC[4],smoothstep(-0.9,0.7,-q.y/uSun.z)); s=mix(s,vec3(1.0,0.78,0.24),uGold); float rg=0.0; for(int i=1;i<4;i++){ float r=1.0+0.34*float(i); rg=max(rg,(1.0-smoothstep(r-w,r+w,d))*(0.2-0.045*float(i))); } c=mix(c,uC[4],rg); c=mix(s,c,smoothstep(1.0-w,1.0+w,d));
+gl_FragColor=vec4(c,1.0);
+#include <colorspace_fragment>
+}` }); this.u = this.m.uniforms; const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m); q.frustumCulled = false; q.renderOrder = -10; scene.add(q);
+  }
+  /** `sun` = hacia dónde queda el sol (ángulo en el piso, 0 = adelante); `day` = cuánto falta para que se esconda (1 a 0). */
+  aim(b: THREE.Vector3, l: THREE.Vector3, fov: number, aspect: number, o: { sun: number; day: number; up?: number; size?: number }) {
+    const pitch = Math.atan2(b.y - l.y, Math.hypot(l.x - b.x, l.z - b.z)), tv = Math.tan((fov * Math.PI) / 360), hor = Math.tan(Math.max(-1.3, Math.min(1.3, pitch - 0.03))) / tv, up = o.up || 0; let y = Math.atan2(l.z - b.z, l.x - b.x) - o.sun; y = Math.atan2(Math.sin(y), Math.cos(y));
+    this.u.uH.value = hor - 0.03 + up; this.u.uAsp.value = aspect; this.u.uSun.value.set(Math.abs(y) < 1.3 ? -Math.tan(y) / (tv * aspect) : 9, hor - 0.1 + 0.33 * o.day + up, o.size || 0.2);
+  }
+}
+/** Cinta que sigue a un punto: la estela de un pie, una mano o una pelota. */
+export class Ribbon {
+  mesh: THREE.Mesh; private q: THREE.Vector3[] = []; private P: Float32Array; private C: Float32Array; private col: THREE.Color;
+  constructor(scene: THREE.Scene, private n = 16, private w = 9, color = '#f6effc', opacity = 0.6) { this.P = new Float32Array(n * 6); this.C = new Float32Array(n * 6); const g = new THREE.BufferGeometry(), I: number[] = []; for (let i = 0; i < n - 1; i++) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setAttribute('position', new THREE.BufferAttribute(this.P, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.C, 3)); g.setIndex(I); this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); this.mesh.frustumCulled = false; this.mesh.visible = false; scene.add(this.mesh); this.col = lin(color); }
+  color(c: string) { this.col.set(c); }
+  clear() { this.q = []; this.mesh.visible = false; }
+  /** `k` = brillo 0–1; en 0 se va apagando. */
+  push(p: THREE.Vector3, eye: THREE.Vector3, k = 1) {
+    this.q.unshift(p.clone()); if (this.q.length > this.n) this.q.pop(); const q = this.q, d = new THREE.Vector3(), e = new THREE.Vector3(); this.mesh.visible = k > 0.02 && q.length > 2; if (!this.mesh.visible) return;
+    for (let i = 0; i < this.n; i++) { const a = q[Math.min(i, q.length - 1)], b = q[Math.min(i + 1, q.length - 1)], c = q[Math.max(0, Math.min(i, q.length - 1) - 1)], t = 1 - i / (this.n - 1); d.copy(c).sub(b); e.copy(eye).sub(a).cross(d); const L = e.length() || 1; e.multiplyScalar((this.w * t) / L); a.clone().add(e).toArray(this.P, i * 6); a.clone().sub(e).toArray(this.P, i * 6 + 3); for (let j = 0; j < 2; j++) for (let m = 0; m < 3; m++) this.C[i * 6 + j * 3 + m] = [this.col.r, this.col.g, this.col.b][m] * t * t * k; }
+    this.mesh.geometry.attributes.position.needsUpdate = true; this.mesh.geometry.attributes.color.needsUpdate = true;
+  }
+}
+/** Estrellitas que dan vueltas sobre la cabeza después de un golpe. */
+export class Stars {
+  g = new THREE.Group(); constructor(scene: THREE.Object3D) { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 2.2 : 5; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } const geo = new THREE.ExtrudeGeometry(s, { depth: 1.4, bevelEnabled: false }).center(), m = new THREE.MeshBasicMaterial({ color: PAL.paper }); for (let i = 0; i < 5; i++) this.g.add(new THREE.Mesh(geo, m)); this.g.visible = false; scene.add(this.g); }
+  set(p: THREE.Vector3, k: number, t: number) { this.g.visible = k > 0.01; if (!this.g.visible) return; this.g.position.copy(p); this.g.children.forEach((c, i) => { const a = t * 5 + (i / 5) * Math.PI * 2; c.position.set(Math.cos(a) * 19, 13 + 3 * Math.sin(a * 2 + t * 3), Math.sin(a) * 19); c.rotation.set(0, -a, t * 4 + i); c.scale.setScalar(Math.min(1, k * 3)); }); }
+}
+/** Sombra redonda y suave para lo que no alcanza a proyectar la suya. */
+export function blobShadow(scene: THREE.Object3D): THREE.Mesh { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(12,4,24,.85)'); r.addColorStop(0.55, 'rgba(12,4,24,.5)'); r.addColorStop(1, 'rgba(12,4,24,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.position.y = 1; scene.add(m); return m; }
+/** Textura dibujada a mano que se repite. */
+export function tex(w: number, h: number, f: (g: CanvasRenderingContext2D) => void, repeat = true): THREE.CanvasTexture { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')!); const t = new THREE.CanvasTexture(c); if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }

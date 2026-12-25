@@ -3,30 +3,25 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { isWork } from '../core/stats';
-import type { GameId, Live, RestLog } from '../core/types';
-import { encode } from '../core/skins';
+import { GAME_IDS, type GameId, type Live, type RestLog } from '../core/types';
 import { clock, plural } from '../core/util';
 import { pending, skin } from '../data/persona';
+import { SipChip } from '../screens/agua';
 import { openSkins } from '../screens/skins';
 import { editLive, ex, live, patchGames, profile, sideOf, sideText } from '../data/store';
 import { ghost, missing, nextSet, setTag, setText } from '../data/session';
 import { hush, wakeAudio } from '../ui/device';
-import { Button, Icon, IconButton, Roll, Segments, Switch, toast } from '../ui/kit';
+import { Button, cx, Icon, IconButton, Roll, Switch, toast } from '../ui/kit';
 import { buzz, calm, play, pulse, S } from '../ui/motion';
 import { close, openPage, useLayer } from '../ui/nav';
 import { Figure, Pic, type FigureControl } from '../ui/pic';
 import { Arena } from './arena';
+import { GAMES } from './lista';
 import { retoOf, retoOk } from './retos';
-import { Ritmo } from './ritmo';
 import { setSound, sfx, sound, wake } from './sfx';
 import { platesOf } from '../core/motiva';
-import { READY, type Next, type Stats } from './types';
+import { READY, type Next, type Pop, type Stats } from './types';
 
-export const GAMES: Record<GameId, { name: string; text: string; how: string; unit: string }> = {
-  corre: { name: 'Corre', text: 'Corre hasta tu próxima serie.', how: 'Desliza para cambiar de carril, saltar y barrerte.', unit: ' puntos' },
-  pega: { name: 'Pega', text: 'Rompe el saco antes de que acabe el descanso.', how: 'Toca cuando el anillo se cierre. Desliza para los ganchos.', unit: ' puntos' },
-  ritmo: { name: 'Ritmo', text: 'Levanta cada vez más sin perder el ritmo.', how: 'Mantén el dedo para mover la barra y suelta para volver.', unit: ' kg' },
-};
 type Phase = 'menu' | 'play' | 'gente' | 'ready' | 'go';
 const num = (n: number) => Math.round(n || 0).toLocaleString('es-CL');
 /** Con menos que esto no alcanza a pasar nada: se va directo a preparar la serie. */
@@ -41,7 +36,7 @@ export function nextOf(l: Live | null): Next | null {
 export function DayBar({ n, add = 0 }: { n: number; add?: number }) { const w = Math.min(20, 104 / Math.max(1, n) - 2), P = (cls: string) => <span class={cls}>{Array.from({ length: n }, (_, i) => <i key={i} class={i >= n - add ? 'new' : ''} style={{ width: w + 'px', animationDelay: 260 + (i - n + add) * 160 + 'ms' }} />)}</span>; return <div class="dbar" aria-hidden="true">{P('l')}<b />{P('r')}</div>; }
 /** Textos que saltan en pantalla durante el juego. */
 function usePops() {
-  const box = useRef<HTMLDivElement>(null), pop = useCallback((text: string, kind: '' | 'big' | 'gold' | 'dim' = '') => { const p = box.current; if (!p) return; const b = document.createElement('b'); b.textContent = text; b.className = kind; p.append(b); while (p.children.length > 2) p.firstChild!.remove(); const long = kind === 'big' || kind === 'gold', a = b.animate(calm() ? [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }] : [{ transform: 'scale(.4) rotate(-6deg)', opacity: 0 }, { transform: 'scale(1.16) rotate(-3deg)', opacity: 1, offset: 0.14 }, { transform: 'scale(1) rotate(-3deg)', opacity: 1, offset: 0.26 }, { transform: 'scale(1) rotate(-3deg)', opacity: 1, offset: 0.72 }, { transform: 'translateY(-26px) scale(.94) rotate(-3deg)', opacity: 0 }], { duration: long ? 1100 : 700, easing: 'ease-out' }); a.onfinish = () => b.remove(); }, []);
+  const box = useRef<HTMLDivElement>(null), pop = useCallback((text: string, kind: Pop = '', sub = '') => { const p = box.current; if (!p) return; const b = document.createElement('b'); b.textContent = text; b.className = kind; if (sub) { const q = document.createElement('small'); q.textContent = sub; b.append(q); } p.append(b); while (p.children.length > 2) p.firstChild!.remove(); const long = kind !== '' && kind !== 'dim', tilt = kind === 'dice' || kind === 'name' ? 0 : -3, a = b.animate(calm() ? [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }] : [{ transform: 'scale(.4) rotate(-6deg)', opacity: 0 }, { transform: `scale(1.16) rotate(${tilt}deg)`, opacity: 1, offset: 0.14 }, { transform: `scale(1) rotate(${tilt}deg)`, opacity: 1, offset: 0.26 }, { transform: `scale(1) rotate(${tilt}deg)`, opacity: 1, offset: 0.72 }, { transform: `translateY(-26px) scale(.94) rotate(${tilt}deg)`, opacity: 0 }], { duration: kind === 'dice' ? 1500 : long ? 1100 : 700, easing: 'ease-out' }); a.onfinish = () => b.remove(); }, []);
   return [box, pop] as const;
 }
 
@@ -67,18 +62,16 @@ function Rest({ mode = 'juego', wall, onDone }: RestOptions) {
   const loop = useRef<FigureControl>({ play: true, speed: 1, scrub: null, load: null }); /* la barra lleva los mismos discos que vas a poner tú */ loop.current.load = nx.side; const val = st ? reto.read(st) : 0, on = phase === 'menu' || phase === 'play';
   const props = { next: nx, demo: phase !== 'play', idle: !on, left: () => (R.current.end - Date.now()) / 1000 - READY, span: span.current, best, level: log.filter(x => x.g === game).length, teach: !G.seen.includes(game), onStats, pop };
   return <div class="jg" data-f={phase} data-g={game}>
-    {mode === 'juego' && first !== 'ready' && <div class={'jg-st' + (on ? '' : ' off')}><Sun game={game} run={phase === 'play' ? span.current : 0} />{game === 'ritmo' ? <Ritmo key={'r' + encode(skin.value)} {...props} /> : <Arena key={game} kind={game} {...props} />}</div>}
-    {phase === 'menu' && <><header class="jg-h"><IconButton icon="down" label="Volver al entreno" class="jg-so" onClick={() => close(layer!)} /><Segments value={game} options={(Object.keys(GAMES) as GameId[]).map(k => [k, GAMES[k].name])} onChange={v => { setGame(v); setSt(null); }} label="Juego" /><button type="button" class="jg-so" aria-label={sound.value ? 'Quitar el sonido' : 'Poner el sonido'} aria-pressed={sound.value} onClick={() => { setSound(!sound.value); sfx.up(); }}><Speaker on={sound.value} /></button></header>
+    {mode === 'juego' && first !== 'ready' && <div class={'jg-st' + (on ? '' : ' off')}><Arena key={game} kind={game} {...props} /></div>}
+    {phase === 'menu' && <><header class="jg-h me"><IconButton icon="down" label="Volver al entreno" class="jg-so" onClick={() => close(layer!)} /><div class="jg-ga" role="group" aria-label="Juego">{GAME_IDS.map(k => <button type="button" key={k} class={cx('jg-gm', k === game && 'on')} aria-pressed={k === game} onClick={() => { if (k === game) return; buzz('tap'); setGame(k); setSt(null); }}><Icon n={GAMES[k].icon} s={27} w={2.1} /><b>{GAMES[k].name}</b></button>)}</div><button type="button" class="jg-so" aria-label={sound.value ? 'Quitar el sonido' : 'Poner el sonido'} aria-pressed={sound.value} onClick={() => { setSound(!sound.value); sfx.up(); }}><Speaker on={sound.value} /></button></header>
       <div class="jg-m"><h1>{g.text}</h1><p>{g.how}</p>{best > 0 && <p class="jg-re"><Icon n="trophy" s={20} />Tu récord: {num(best)}{g.unit}</p>}<button type="button" class="jg-vs" onClick={() => openSkins()}><Icon n="percha" s={24} /><span><b>{skin.value.name}</b><small>{pending.value ? plural(pending.value, 'pieza nueva por elegir', 'piezas nuevas por elegir') : 'Cambia cómo se ve tu personaje'}</small></span><Icon n="right" s={20} /></button><Switch label="Abrir solo en cada descanso" on={G.auto} onChange={auto => patchGames({ auto })} /><Button kind="main" big wide onClick={start}>Jugar, quedan {clock(Math.max(0, left))}</Button></div></>}
     {phase === 'play' && <><header class="jg-h pl"><div><div class="jg-tt"><Roll v={clock(s * 1000)} class="jg-t" /><IconButton icon="dots" label="Cambiar de juego" onClick={() => { save(); played.current = null; S0.current = null; setPhase('menu'); }} /></div><p class={'jg-rt' + (won.current ? ' ok' : '')}>{reto.text.replace('#', num(reto.goal))}<i style={{ '--k': reto.max ? Math.max(0, 1 - val / reto.goal) : Math.min(1, val / reto.goal) }} /></p></div>
-      <div class="jg-sc">{game === 'ritmo' ? <><b>{num(st?.top || 0)}</b><small>kg, tu mejor</small></> : <><b>{num(st?.score || 0)}</b><span class={'jg-x x' + (st?.mult || 1)} style={{ '--k': st?.part || 0 }}>×{st?.mult || 1}</span></>}</div></header>
+      <div class="jg-sc"><b>{num(st?.score || 0)}</b><span class={'jg-x x' + (st?.mult || 1)} style={{ '--k': st?.part || 0 }}>×{st?.mult || 1}</span>{st && game === 'salta' && <small>{st.m.toLocaleString('es-CL', { minimumFractionDigits: 1 })} m</small>}{st && game === 'penal' && st.shots > 0 && <small>{st.goals} de {plural(st.shots, 'tiro', 'tiros')}</small>}{st && game === 'corre' && st.kisses > 0 && <small>{plural(st.kisses, 'beso', 'besos')}</small>}</div></header>
       {game === 'pega' && <div class="jg-hp"><i style={{ '--k': st?.hp ?? 1 }} /><u style={{ '--k': st?.fury || 0 }} /><small>Saco {(st?.bags || 0) + 1}</small><small>Furia</small></div>}
-      <div class="jg-po" ref={pops} aria-hidden="true" /><div class="jg-nx"><Pic e={nx.ex} /><span><small>Luego</small><b>{nx.ex.name}</b><em>{nx.text || nx.set}</em></span><button type="button" class="jg-sk" onClick={back}>Ya voy</button></div></>}
+      <div class="jg-po" ref={pops} aria-hidden="true" />{game === 'quemada' && st && <div class="jg-am" aria-label={`Tienes ${plural(st.ammo, 'pelota', 'pelotas')}`}>{[0, 1, 2].map(i => <i key={i} class={i < st.ammo ? 'on' : ''} />)}</div>}<div class="jg-nx"><Pic e={nx.ex} /><span><small>Luego</small><b>{nx.ex.name}</b><em>{nx.text || nx.set}</em></span><button type="button" class="jg-sk" onClick={back}>Ya voy</button></div><SipChip class="jg-ag" /></>}
     {phase === 'gente' && <div class="jg-w"><header><IconButton icon="down" label="Volver al entreno" onClick={() => close(layer!)} /><div><Roll v={clock(s * 1000)} class="jg-t" /><small>Se cierra solo cuando toque la serie</small></div><button type="button" class="jg-sk" onClick={back}>Ya voy</button><i style={{ transform: `scaleX(${Math.max(0, Math.min(1, left / Math.max(1, R.current.total)))})` }} /></header><div class="jg-wb" data-scroll>{wall?.()}</div></div>}
-    {phase === 'ready' && <div class="jg-r"><h2>Prepárate</h2><strong ref={big as any}>{s}</strong><div class="jg-rf"><Figure e={nx.ex} control={loop} /></div><div class="jg-rn"><b>{nx.ex.name}, {nx.set}</b><p>{nx.text || 'Tú eliges el peso'}</p>{nx.per && <small>{nx.per}</small>}</div><i class="jg-fl" /></div>}
+    {phase === 'ready' && <div class="jg-r"><h2>Prepárate</h2><strong ref={big as any}>{s}</strong><div class="jg-rf"><Figure e={nx.ex} control={loop} /></div><div class="jg-rn"><b>{nx.ex.name}, {nx.set}</b><p>{nx.text || 'Tú eliges el peso'}</p>{nx.per && <small>{nx.per}</small>}</div><SipChip /><i class="jg-fl" /></div>}
     {phase === 'go' && <button type="button" class="jg-go" onClick={back} ref={e => { if (e && !e.dataset.in) { e.dataset.in = '1'; play(e, { transform: ['translate3d(0, 100%, 0)', 'none'] }, S.smooth); e.focus({ preventScroll: true }); } }}><small>{left < -1500 ? `Llevas ${Math.floor(-left / 1000)} s de más` : 'Se acabó el descanso'}</small><h1>¡Dale!</h1><span><b>{nx.ex.name}, {nx.set}</b><em>{nx.text || 'Tú eliges'}</em></span><i>Empezar serie</i></button>}
   </div>;
 }
-/** El sol es el reloj: se esconde cuando se acaba el juego. En los juegos 3D lo dibuja la escena. */
-function Sun({ game, run }: { game: GameId; run: number }) { const el = useRef<HTMLElement>(null); useEffect(() => { if (!run || !el.current) return; const a = el.current.animate({ transform: ['none', 'translate3d(0, 62%, 0)'] }, { duration: run * 1000, easing: 'linear', fill: 'both' }); return () => a.cancel(); }, [run]); return game === 'ritmo' ? <i class="sun" ref={el as any} /> : null; }
 const Speaker = ({ on }: { on: boolean }) => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.500 9.500h3.500l4.500-4v13l-4.500-4h-3.500z" fill="currentColor" />{on ? <path d="M16 9.200a4 4 0 0 1 0 5.600M18.600 6.600a7.600 7.600 0 0 1 0 10.800" /> : <path d="M16.500 9.500l5 5M21.500 9.500l-5 5" />}</svg>;

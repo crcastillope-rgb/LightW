@@ -1,0 +1,61 @@
+/* Penales, sin dibujo: el tiro, el arquero que aprende, la barrera y los premios. Centímetros y segundos.
+   X = hacia el arco, Y = arriba, Z = derecha del que patea. El arco mide lo de verdad: 7,32 por 2,44 metros. */
+export interface PenalEvents { /** le pegó a la pelota: potencia 0–1 */ shot: number; goal: { pts: number; name: string; disc: boolean }; save: 0; post: 0; out: 0; wall: 0; mult: number; /** empieza otro tiro */ next: Mode; record: 0; finish: 0; hint: 'shoot' | 'curve' | '' }
+export type Mode = 'solo' | 'normal' | 'discos' | 'barrera' | 'inquieto' | 'lado' | 'movil';
+export const GX = 1100, GW = 366, GH = 244, BALL = 11, GRAV = 980, RUNUP = 0.46, WALLX = 520, WALLW = 104, WALLH = 188, /** con menos segundos que estos no se empieza otro tiro: no alcanzaría a terminar */ LAST = 1.6;
+export interface Shot { /** dónde cruza la línea del arco */ z: number; y: number; /** comba hacia la derecha (+) o izquierda (−), en cm a mitad de camino */ bend: number; /** segundos de vuelo */ T: number }
+export interface Disc { z: number; y: number; hit: number; v: number }
+export type End = 'goal' | 'save' | 'post' | 'out' | 'wall';
+const cl = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+export const multOf = (n: number) => (n >= 9 ? 5 : n >= 6 ? 4 : n >= 4 ? 3 : n >= 2 ? 2 : 1);
+
+export class PenalSim {
+  auto = true; left = Infinity; span = 60; level = 0; teach = false; best = 0; t = 0; score = 0; mult = 1; streak = 0; bestStreak = 0; goals = 0; shots = 0; saves = 0; discs_ = 0; corners = 0; over = false;
+  /** aim = apuntar, run = carrera, fly = vuelo, end = se ve qué pasó */ phase: 'aim' | 'run' | 'fly' | 'end' = 'aim'; /** segundos en la fase */ s = 0; n = -1; mode: Mode = 'solo'; /** desde dónde patea */ x0 = 0; z0 = 0; shot: Shot | null = null; /** posición y velocidad de la pelota */ b = { x: 0, y: BALL, z: 0 }; v = { x: 0, y: 0, z: 0 }; end: End | null = null; discs: Disc[] = []; /** centro de la barrera */ wall: number | null = null; /** contacto con la red, para el dibujo */ net = 0;
+  /** Arquero: dónde está parado, hacia dónde va, punto al que llegan las manos y avance de la estirada. */ gk = { on: false, z: 0, dir: 0, hz: 0, hy: 100, k: 0, w: 0, react: 0.3, early: false, amp: 26 };
+  private past: number[] = []; private hint: PenalEvents['hint'] = ''; private rec = false; private wait = 0; private taught = 0;
+  constructor(private on: <K extends keyof PenalEvents>(e: K, d: PenalEvents[K]) => void, private rnd: () => number = Math.random) {}
+  reset() { Object.assign(this, { t: 0, score: 0, mult: 1, streak: 0, bestStreak: 0, goals: 0, shots: 0, saves: 0, discs_: 0, corners: 0, over: false, n: -1, past: [], hint: '', rec: false, taught: 0, end: null, shot: null }); this.next(); }
+  private show(h: PenalEvents['hint']) { if (h !== this.hint) { this.hint = h; this.on('hint', h); } }
+  private r(a: number, b: number) { return a + (b - a) * this.rnd(); }
+  private next() {
+    this.n++; if (this.auto && this.n > 12) this.n = 2; const n = this.n, hard = this.level + Math.floor(n / 5), prev = this.mode; let m: Mode = n === 0 && !this.auto && this.teach ? 'solo' : n < 2 ? 'normal' : n < 4 ? 'discos' : (['discos', 'barrera', 'inquieto', 'lado', 'movil'] as Mode[])[Math.floor(this.rnd() * 5)]; if (n >= 4 && m === prev) m = m === 'barrera' ? 'lado' : 'barrera'; this.mode = m; this.phase = 'aim'; this.s = 0; this.end = null; this.shot = null; this.net = 0; this.wait = this.r(0.35, 0.8);
+    this.x0 = 0; this.z0 = 0; if (m === 'lado') { this.z0 = (this.rnd() < 0.5 ? -1 : 1) * this.r(240, 330); this.x0 = 120; } this.b = { x: this.x0, y: BALL, z: this.z0 }; this.v = { x: 0, y: 0, z: 0 };
+    const g = this.gk; g.on = m !== 'solo'; g.dir = 0; g.k = 0; g.z = m === 'lado' ? Math.sign(this.z0) * 60 : 0; g.hz = g.z; g.hy = 100; g.amp = m === 'inquieto' ? 150 : 22 + Math.min(30, hard * 5); g.react = Math.max(0.15, 0.3 - 0.016 * hard); g.early = false; g.w = this.rnd() * 6;
+    this.wall = m === 'barrera' ? this.r(-120, 120) : null; const D = (z: number, y: number, v = 0): Disc => ({ z, y, hit: 0, v }); this.discs = m === 'solo' ? [D(this.rnd() < 0.5 ? -190 : 190, 130)] : m === 'discos' ? (this.rnd() < 0.5 ? [D(-268, 178), D(268, 178)] : [D(-276, 62), D(270, 170)]) : m === 'barrera' ? [D((this.wall! > 0 ? 1 : -1) * 240, 150)] : m === 'movil' ? [D(-200, this.r(120, 180), 210 + 14 * hard)] : m === 'lado' ? [D(-Math.sign(this.z0) * 250, 160)] : m === 'inquieto' ? [D((this.rnd() < 0.5 ? -1 : 1) * 262, 90)] : []; this.on('next', m);
+  }
+  /** Patea hacia un punto del arco. Se ignora si no le toca. */
+  shoot(q: Shot): boolean {
+    if (this.phase !== 'aim' || this.over || this.s < 0.05) return false; const p = cl((0.85 - q.T) / 0.43, 0, 1), e = 5 + 34 * p * p, k = this.auto ? 0.2 : 1; this.shot = { z: q.z + (this.rnd() + this.rnd() - 1) * e * k, y: Math.max(BALL, q.y + (this.rnd() + this.rnd() - 1) * e * 0.7 * k), bend: cl(q.bend, -330, 330), T: cl(q.T, 0.42, 0.85) }; this.phase = 'run'; this.s = 0; this.shots++; this.show(''); this.read(); return true;
+  }
+  /** El arquero lee el tiro: a veces se la juega antes, al lado donde más le pateas, y la comba lo engaña. */
+  private read() { const g = this.gk, S = this.shot!, L = this.past.slice(-4), lean = L.reduce((a, x) => a + x, 0), bet = Math.min(0.42, 0.14 + 0.03 * this.level + 0.012 * this.n) + (Math.abs(lean) >= 3 ? 0.25 : 0); if (g.on && this.rnd() < bet && this.mode !== 'inquieto') { g.early = true; g.dir = lean ? Math.sign(lean) * (this.rnd() < 0.78 ? 1 : -1) : this.rnd() < 0.5 ? -1 : 1; } if (Math.abs(S.z) > 60) this.past.push(Math.sign(S.z)); }
+  /** Lugar de la pelota a los `t` segundos de vuelo, si nada la toca. */
+  at(t: number): { x: number; y: number; z: number } { const S = this.shot!, k = t / S.T; return { x: this.x0 + (GX - this.x0) * k, y: Math.max(BALL, BALL + (S.y - BALL) * k + 0.5 * GRAV * S.T * S.T * k * (1 - k)), z: this.z0 + (S.z - this.z0) * k + S.bend * 4 * k * (1 - k) }; }
+  step(dt: number) {
+    this.t += dt; if (this.left !== Infinity) this.left -= dt; this.s += dt; const g = this.gk; for (const d of this.discs) { if (d.v && !d.hit && this.phase !== 'end') { d.z += d.v * dt; if (Math.abs(d.z) > 280) { d.z = 280 * Math.sign(d.z); d.v *= -1; } } if (d.hit) d.hit += dt; }
+    if (this.phase === 'aim' && this.left <= LAST && !this.auto && !this.over) { this.over = true; this.on('finish', 0); this.show(''); } if (g.on && this.phase !== 'fly' && this.phase !== 'end' && !(g.early && this.phase === 'run' && this.s > RUNUP - 0.12)) { g.w += dt * (this.mode === 'inquieto' ? 2.5 : 1.6); const to = Math.sin(g.w) * g.amp + (this.mode === 'lado' ? Math.sign(this.z0) * 60 : 0); g.z += (to - g.z) * Math.min(1, dt * 6); g.hz = g.z; }
+    if (this.phase === 'aim') { if (this.auto) { if (this.s > this.wait) this.brain(); } else if (this.teach && this.n < 3 && this.s > 0.5) { if (this.goals < 1) this.show('shoot'); else if (!this.taught && this.n === 2) this.show('curve'); } return; }
+    if (this.phase === 'run') { if (g.early && this.s > RUNUP - 0.12) this.move(dt, 0, true); if (this.s >= RUNUP) { this.phase = 'fly'; this.s = 0; this.on('shot', cl((0.85 - this.shot!.T) / 0.43, 0, 1)); } return; }
+    if (this.phase === 'fly') { const S = this.shot!, a = this.b, p = this.at(this.s); this.v = { x: (p.x - a.x) / dt, y: (p.y - a.y) / dt, z: (p.z - a.z) / dt }; const was = a.x; this.b = p; this.move(dt, this.s, false);
+      if (this.wall !== null && was < WALLX && p.x >= WALLX && Math.abs(p.z - this.wall) < WALLW + 8 && p.y < WALLH) { this.close('wall'); return; } if (this.s >= S.T) this.cross(); return; }
+    // ya se sabe qué pasó: la pelota sigue, choca con la red o rebota
+    const b = this.b, v = this.v; if (g.on && this.end !== 'save') this.move(dt, 9, false); v.y -= GRAV * dt; b.x += v.x * dt; b.y += v.y * dt; b.z += v.z * dt; if (b.y < BALL) { b.y = BALL; v.y *= -0.52; v.x *= 0.82; v.z *= 0.82; } if (this.end === 'goal') { const back = GX + 180 - 0.42 * b.y; if (b.x > back) { b.x = back; if (v.x > 40) { this.net = 1; v.x *= -0.1; v.z *= 0.25; v.y *= 0.4; } } if (Math.abs(b.z) > GW - 12) { b.z = Math.sign(b.z) * (GW - 12); v.z *= -0.2; } if (b.y > GH - 14 && b.x > GX) { b.y = GH - 14; v.y = Math.min(0, v.y); } } if (this.s > 0.2 && this.left <= LAST && !this.auto) { if (!this.over) { this.over = true; this.on('finish', 0); } } else if (this.s > (this.end === 'goal' ? 1.05 : 0.85)) this.next();
+  }
+  /** Mueve al arquero hacia donde cree que va. `t` = segundos desde la patada. */
+  private move(dt: number, t: number, early: boolean) {
+    const g = this.gk; if (!g.on) return; const S = this.shot!, hard = this.level + Math.floor(this.n / 5); if (early) { g.k = Math.min(1, g.k + dt * 2.6); g.hz += g.dir * dt * 260; g.hy += (95 - g.hy) * dt * 4; return; } if (t < g.react && !g.early) return; const late = Math.max(0, S.T - t), fool = S.bend * (late > 0.12 ? 0.55 : 0.12), z = g.early ? (Math.sign(S.z - g.z) === g.dir ? S.z : g.z + g.dir * 210) : S.z + fool, y = cl(S.y, 14, 225), d = z - g.hz; if (!g.dir) g.dir = Math.abs(S.z - g.z) < 62 ? 0 : Math.sign(z - g.z) || 1; const vk = 455 + 22 * Math.min(9, hard), lim = g.z + cl(z - g.z, -290, 290); g.hz += cl(lim - g.hz, -vk * dt, vk * dt); g.hy += cl(y - g.hy, -vk * 0.9 * dt, vk * 0.9 * dt); g.k = Math.min(1, g.k + dt * 3.2); void d;
+  }
+  private cross() {
+    const S = this.shot!, b = this.b, g = this.gk, az = Math.abs(S.z), arm = 33, close = g.on && Math.abs(b.z - g.hz) < arm && Math.abs(b.y - g.hy) < arm + 9, body = g.on && Math.abs(b.z - g.z) < 34 && b.y < 170 && Math.abs(g.hz - g.z) < 60; if (Math.abs(az - GW) < 13 && S.y < GH + 8) return this.close('post'); if (Math.abs(S.y - GH) < 12 && az < GW + 8) return this.close('post'); if (az > GW || S.y > GH) return this.close('out'); if (close || body) return this.close('save'); this.close('goal');
+  }
+  private close(e: End) {
+    this.phase = 'end'; this.s = 0; this.end = e; const v = this.v, b = this.b, S = this.shot!; if (e === 'goal') {
+      const disc = this.discs.find(d => !d.hit && Math.hypot(d.z - b.z, d.y - b.y) < 47), corner = Math.abs(b.z) > 232 && b.y > 142, pts = (20 + (disc ? 40 : 0) + (corner ? 30 : 0) + (Math.abs(S.bend) > 120 ? 10 : 0)) * this.mult; if (disc) { disc.hit = 0.001; this.discs_++; } if (corner) this.corners++; if (Math.abs(S.bend) > 90) this.taught = 1; this.goals++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak); this.score += pts; this.on('goal', { pts, name: corner ? '¡Al ángulo!' : disc ? '¡En el disco!' : Math.abs(S.bend) > 120 ? '¡Con efecto!' : '¡Gol!', disc: !!disc }); const m = multOf(this.streak); if (m > this.mult) { this.mult = m; this.on('mult', m); } if (!this.auto && this.best > 20 && !this.rec && this.score > this.best) { this.rec = true; this.on('record', 0); } return;
+    }
+    if (e === 'save') { this.saves++; v.x *= -0.22; v.y = 160 + 120 * this.rnd(); v.z = Math.sign(b.z - this.gk.z || 1) * (180 + 160 * this.rnd()); } else if (e === 'post') { v.x *= -0.5; v.z = -Math.sign(b.z) * 120 + v.z * 0.4; v.y = Math.abs(v.y) * 0.4 + 60; } else if (e === 'wall') { v.x *= -0.35; v.y = 220; v.z = (b.z - this.wall!) * 2.4; } this.streak = 0; if (this.mult > 1) { this.mult = 1; this.on('mult', 1); } this.on(e, 0);
+  }
+  /** Patea solo, para mostrar el juego. */
+  private brain() { const d = this.discs.find(q => !q.hit), s = d ? Math.sign(d.z) : this.rnd() < 0.5 ? -1 : 1, T = this.r(0.5, 0.66), z = d ? d.z + d.v * (RUNUP + T) * (Math.abs(d.z + d.v * (RUNUP + T)) > 280 ? 0 : 1) : s * this.r(215, 310), y = d ? d.y : this.r(60, 200); let bend = this.wall !== null ? s * this.r(150, 240) : this.rnd() < 0.4 ? s * this.r(60, 190) : 0; if (this.wall !== null) { const need = this.wall + s * (WALLW + 46), k = (WALLX - this.x0) / (GX - this.x0), z1 = this.z0 + (z - this.z0) * k; bend = (need - z1) / (4 * k * (1 - k)); } this.shoot({ z: cl(z, -318, 318), y: cl(y, 30, 205), bend, T }); }
+  stats() { return { score: Math.round(this.score), mult: this.mult, goals: this.goals, shots: this.shots, saves: this.saves, discs: this.discs_, corners: this.corners, streak: this.streak, bestStreak: this.bestStreak, part: this.mult >= 5 ? 1 : (() => { const T = [0, 2, 4, 6, 9], i = this.mult - 1; return cl((this.streak - T[i]) / (T[i + 1] - T[i]), 0, 1); })() }; }
+}

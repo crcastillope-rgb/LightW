@@ -26,7 +26,8 @@ export function geometry(meta: AthleteMeta, buf: ArrayBuffer, name: string): THR
 }
 /** Copia en espejo (mano y zapatilla izquierdas). */
 export function mirror(g: THREE.BufferGeometry, axis: 0 | 2): THREE.BufferGeometry {
-  const m = g.clone(); for (const k of ['position', 'normal']) { const a = (m.attributes[k] as THREE.BufferAttribute).array as Float32Array; for (let i = axis; i < a.length; i += 3) a[i] = -a[i]; }
+  // también se da vuelta la forma doblada (la zapatilla en puntas), o el pie izquierdo se deforma al doblar los dedos
+  const m = g.clone(); for (const k of ['position', 'normal']) for (const t of [m.attributes[k], ...(m.morphAttributes[k] || [])]) { const a = (t as THREE.BufferAttribute).array as Float32Array; for (let i = axis; i < a.length; i += 3) a[i] = -a[i]; }
   const x = (m.index!.array as Uint16Array).slice(); for (let i = 0; i < x.length; i += 3) { const t = x[i + 1]; x[i + 1] = x[i + 2]; x[i + 2] = t; } m.setIndex(new THREE.BufferAttribute(x, 1)); return m;
 }
 let cache: Promise<Athlete> | null = null;

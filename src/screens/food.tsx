@@ -1,10 +1,12 @@
 /** Comida: conecta el registro de ingesta (src/food/ingesta.js) con los entrenos, las rutinas y las medidas de LightW. */
 import { effect, signal, untracked } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { BASE } from '../core/agua';
 import { soft } from '../core/exercises';
 import { isWork } from '../core/stats';
 import type { BodyEntry, SetData } from '../core/types';
 import { DAY, dayKey, fmt0, keyDate, median, plural, sum, weekday } from '../core/util';
+import { linkWater, waterBase, waterFromFood, waterPast } from '../data/agua';
 import { body, ex, index, isSoft, profile, removeBody, routineList, saveBody } from '../data/store';
 import { crearIngesta, type Ingesta, type Resumen, type TipoDia } from '../food/ingesta.js';
 import { Icon, PageTop, Section, toast } from '../ui/kit';
@@ -47,16 +49,21 @@ export function ingesta(): Ingesta {
   const r = (reg = crearIngesta({
     // el margen evita que la barra salte hacia arriba al llegar al final de la página
     tema: 'oscuro', colores: COLORS, css: '#tabs { margin-top: -78px }', perfil: { nombre: profile.peek().name, peso: last('kg'), cintura: last('waist'), grasa: last('fat') }, tipoDia: dayKind, fuerza: strength, medidas: () => body.value.map(x => ({ f: x.d, peso: x.kg, cintura: x.waist })), alMedir: keep,
-    hoja: shut => { const l = openGhost(shut); return () => { if (l) close(l); }; }, alCambiar: s => { food.value = s; },
+    hoja: shut => { const l = openGhost(shut); return () => { if (l) close(l); }; }, alCambiar: s => { food.value = s; if (s) waterFromFood(s.agua, s.fecha); },
   }));
+  // el agua es una sola: lo que se anota aquí aparece en Hoy, y al revés
+  linkWater({ read: () => (r.lista ? r.resumen(dayKey(Date.now()))?.agua ?? null : null), write: (day, ml) => { if (r.lista) r.cargar({ app: 'registro-ingesta', v: 2, cfg: {}, dias: { [day]: { it: {}, m: { agua: { v: ml || null, u: Date.now() } } } } } as any); } }); sex(r); if (food.peek()) waterFromFood(food.peek()!.agua, food.peek()!.fecha);
   // si cambian los entrenos, las rutinas o las medidas, el día se vuelve a calcular
-  let first = true; effect(() => { index.value; routineList.value; body.value; if (first) { first = false; return; } untracked(() => r.refrescar()); }); return r;
+  let first = true; effect(() => { index.value; routineList.value; body.value; if (first) { first = false; return; } untracked(() => { r.refrescar(); sex(r); }); }); return r;
 }
+/** La meta de agua parte de lo que dice el perfil de Comida; y la primera vez se traen los días que ya estaban anotados allá. */
+let past = false; function sex(r: Ingesta) { try { const d: any = r.lista ? r.respaldo() : null, x = d?.cfg?.r?.perfil?.v?.sexo; if (x) waterBase.value = x === 'f' ? 1600 : BASE; if (d && !past) { past = true; waterPast(Object.fromEntries(Object.entries(d.dias || {}).map(([k, q]: any) => [k, q?.m?.agua?.v]))); } } catch { /* sin perfil todavía */ } }
+const load = (f: any) => { past = false; const n = ingesta().cargar(f); sex(ingesta()); return n; };
 /** El respaldo de LightW lleva también la comida, en un campo aparte que las versiones anteriores ignoran. */
 export const withFood = (text: string) => (ingesta().lista ? JSON.stringify({ ...JSON.parse(text), ingesta: ingesta().respaldo() }) : text);
-export function restoreFood(text: string) { const f = JSON.parse(text).ingesta; if (f) try { ingesta().cargar(f); } catch { toast('No pude leer las comidas de ese respaldo'); } }
+export function restoreFood(text: string) { const f = JSON.parse(text).ingesta; if (f) try { load(f); } catch { toast('No pude leer las comidas de ese respaldo'); } }
 /** Un respaldo de la app «Registro de ingesta» sola también se puede cargar desde Ajustes. */
-export function onlyFood(text: string) { if (JSON.parse(text)?.app !== 'registro-ingesta') return false; toast(`Listo: ${plural(ingesta().cargar(text), 'día', 'días')} de comidas`); return true; }
+export function onlyFood(text: string) { if (JSON.parse(text)?.app !== 'registro-ingesta') return false; toast(`Listo: ${plural(load(text), 'día', 'días')} de comidas`); return true; }
 
 function FoodPage() { const r = useRef<HTMLDivElement>(null); useLayoutEffect(() => { const e = ingesta().el; r.current!.append(e); return () => e.remove(); }, []); return <><PageTop title={<h2>Comida</h2>} /><div class="fd-p" ref={r} /></>; }
 export function openFood(from?: Element | null, add?: boolean) { openPage(() => <FoodPage />, { key: 'comida', label: 'Comida', from, drag: false }); if (add) setTimeout(() => ingesta().agregar(), 320); }

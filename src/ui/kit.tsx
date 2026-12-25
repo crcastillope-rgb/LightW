@@ -38,6 +38,8 @@ export function TextField({ value, onInput, label, placeholder, area, max = 200,
 interface Toast { id: number; text: string; act?: string; fn?: () => void; gold?: boolean }
 const toastS = signal<Toast | null>(null); let tt = 0, ti = 0;
 export function toast(text: string, act?: string, fn?: () => void, gold?: boolean) { clearTimeout(tt); toastS.value = { id: ++ti, text, act, fn, gold }; tt = window.setTimeout(() => (toastS.value = null), act ? 6000 : 2800); }
+/** ¿Hay un mensaje a la vista? Un recordatorio nunca reemplaza a uno que ofrece deshacer. */
+export const toastOn = () => !!toastS.peek();
 export const clearToast = () => { clearTimeout(tt); toastS.value = null; };
 export function Toasts() {
   const t = toastS.value, r = useRef<HTMLDivElement>(null); useLayoutEffect(() => { if (t) play(r.current, { transform: ['translateY(24px) scale(.94)', 'none'], opacity: [0, 1] }, S.bounce); }, [t?.id]);

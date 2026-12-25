@@ -11,15 +11,16 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 ## Dónde está cada cosa
 | Ruta | Qué es |
 |---|---|
-| `src/core/` | Cálculos sin pantalla: tipos (`types.ts`), kilos y libras (`units.ts`), puntos, misiones, premios y ranking (`motiva.ts`), skins (`skins.ts`), récords y volumen (`stats.ts`), entrenador (`coach.ts`), nota (`grade.ts`), importar (`importers.ts`), limpieza, respaldos y paso de la versión 1 (`migrate.ts`), planes (`programs.ts`) |
-| `src/data/` | `persist.ts` (IndexedDB en el teléfono, cuenta de Claude en el artefacto), `store.ts` (estado con señales, guardado, copias, deshacer), `session.ts` (entreno en curso), `persona.ts` (personaje, semana y ranking) |
+| `src/core/` | Cálculos sin pantalla: tipos (`types.ts`), kilos y libras (`units.ts`), puntos, misiones, premios y ranking (`motiva.ts`), skins (`skins.ts`), récords y volumen (`stats.ts`), entrenador (`coach.ts`), agua (`agua.ts`), nota (`grade.ts`), importar (`importers.ts`), limpieza, respaldos y paso de la versión 1 (`migrate.ts`), planes (`programs.ts`) |
+| `src/data/` | `persist.ts` (IndexedDB en el teléfono, cuenta de Claude en el artefacto), `store.ts` (estado con señales, guardado, copias, deshacer), `session.ts` (entreno en curso), `persona.ts` (personaje, semana y ranking), `agua.ts` (lo que tomas, metas y avisos) |
 | `src/ui/` | Piezas: `nav.tsx` (pestañas, páginas, hojas y botón atrás), `motion.ts` (resortes y transiciones), `kit.tsx`, `keypad.tsx`, `sets.tsx`, `charts.tsx`, `bodymap.tsx`, `pic.tsx` (fotos y visor 3D), `device.ts` (descanso, avisos, instalar, archivos) |
-| `src/screens/` | Hoy, Rutinas, Entrenar (`logger`), Progreso, Ejercicios, Resumen, Compartir, Ajustes, vestidor (`skins`), antes y después (`duo`), semana y ranking (`liga`) |
+| `src/screens/` | Hoy, Rutinas, Entrenar (`logger`), Progreso, Ejercicios, Resumen, Compartir, Ajustes, vestidor (`skins`), antes y después (`duo`), semana y ranking (`liga`), agua (`agua`) |
 | `src/engine/` | Maniquí 3D: `library.js`, `more.js` y `mobility.js` (151 ejercicios: textos, músculos y tiempos), `rigs/` (el movimiento de cada uno), `solve.ts` (articulaciones, agarres y equilibrio en números), `gear.ts` (barras, discos y máquinas), `poser.ts` (de los números a los huesos), `figure.ts` (el visor con three.js) |
-| `src/arena/` | Los juegos en 3D: `moves.ts` (cómo corre, salta y se tropieza), `wear.ts` (ropa y guata), `props.ts` (lo que va en la cabeza y la espalda), `taller.ts` (vestidor y podio) |
+| `src/games/` | El descanso con juego: `rest.tsx` lleva el tiempo y las pantallas, `arena.tsx` conecta los dedos con el 3D, `lista.ts` (nombres e instrucciones), `retos.ts`, `reactions.ts` (qué suena y qué se lee en cada evento), `sfx.ts` (sonidos hechos por código) |
+| `src/arena/` | Los juegos en 3D. Reglas sin dibujo, que se prueban solas: `salta-sim.ts`, `penal-sim.ts`, `quemada-sim.ts`, y las de la persecución en `caza.ts`. Dibujo: `corre.ts`, `pega.ts`, `salta.ts`, `penal.ts`, `quemada.ts`. Movimientos: `moves.ts` y `gestos.ts`. Cuerpo: `rig.ts`, `wear.ts` (ropa y guata), `props.ts` (lo que va en la cabeza y la espalda), `tia.ts`, `rivales.ts`. `taller.ts` (vestidor y podio) |
 | `src/styles.css` | Todo el diseño. Los colores y medidas están en `:root` |
 | `public/` | Maniquí, letra e imágenes. `web/`: página, service worker, manifest e íconos |
-| `tools/` | `render/` (fotos del maniquí, láminas de revisión y miniaturas de las skins), `body/` (cómo se hizo el cuerpo), `mkicons.py` |
+| `tools/` | `render/` (fotos del maniquí, láminas de revisión y miniaturas de las skins), `arena/` (fotos de una partida, cuadro a cuadro), `body/` (cómo se hizo el cuerpo), `mkicons.py` |
 | Raíz: `index.html`, `sw.js`, `manifest.webmanifest`, íconos y `app/` | **Lo genera `npm run build`. No lo edites a mano** |
 
 ## Cómo trabajar
@@ -51,13 +52,13 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 - El maniquí no tiene cara.
 
 ## Lo que llegó con la versión 3
-- `src/games/` y `src/arena/`: juegos del descanso. `games/rest.tsx` lleva el tiempo; `arena/` es el 3D de Corre y Pega; `ritmo.tsx` usa el visor de siempre.
+- Los juegos del descanso. El descanso manda: duran lo que queda, no hay «perdiste» y a los 10 segundos preparan la serie que sigue.
 - `src/share/`: imágenes para compartir, con sus datos (`cards.ts`), su dibujo (`draw.ts`) y las plantillas (`templates.ts`).
 - `src/social/` y `servidor/`: la comunidad. `supa.ts` habla con el servidor de verdad y `demo.ts` es una muestra con gente inventada. Lee `servidor/LEEME.md` antes de tocarla.
 - `src/engine/mobility.js`: siete ejercicios de movilidad y postura, con sus dosis y cuidados.
 - `src/core/espalda.ts`: información de espalda y hombros, con sus fuentes. `goals.ts`: objetivos.
 - `src/data/photos.ts`: fotos de los entrenos, que se guardan solo en el teléfono.
-- `src/styles.css` ahora junta varias hojas: `base.css` (colores y medidas en `:root`), `games/games.css`, `compartir.css`, `comunidad.css`, `espalda.css` y `skins.css`.
+- `src/styles.css` ahora junta varias hojas: `base.css` (colores y medidas en `:root`), `games/games.css`, `compartir.css`, `comunidad.css`, `espalda.css`, `skins.css` y `agua.css`.
 
 ## Lo que llegó con la versión 4
 - **Los movimientos se calculan, no se dibujan.** Cada ejercicio tiene en `engine/rigs/` una función que entrega la pose y los fierros para cada momento. `tests/fisica.test.ts` los revisa todos: pies y apoyos que no se mueven, articulaciones dentro de su rango, peso del cuerpo sobre el apoyo, manos en el agarre, discos que no atraviesan a nadie y nada de saltos entre un cuadro y otro. `tests/juegos.test.ts` hace lo mismo con la carrera, el salto, la barrida y el tropiezo. Si agregas o cambias un movimiento, tiene que pasar esas pruebas y después míralo.
@@ -73,6 +74,14 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 - `screens/cuello.tsx` y `core/cuello.ts`: cuándo no entrenarlo, cómo partir y qué se sabe.
 - **Juntar ejercicios** (`core/join.ts`, `screens/juntar.tsx`). Si alguien creó o importó un ejercicio que ahora viene en la biblioteca (`twinOf`: se llama igual y se anota parecido), se ve con su movimiento y se ofrece juntarlo. Nunca se junta solo: la persona elige, se guarda una copia antes y se puede deshacer.
 - Piezas nuevas en `gear.ts`: `kb` (pesa rusa). Reutilizables: `smith`, `pressArm`, `cup`, `rack` y `reclined` (pecho), `prop` y `hang` (espalda), `chair` y `sit` (hombros), `sled` (piernas), `knees` y `temples` (core), `walking` (cardio).
+
+## Lo que llegó con la versión 4.2
+- **Agua** (`core/agua.ts`, `data/agua.ts`, `screens/agua.tsx`). Un solo contador para toda la app: lo de Hoy y lo de Comida son el mismo número (`linkWater`). Se guarda en `kv/water`, por día. Reglas: tomar de más no da premios ni rachas; los avisos se callan al cumplir la meta; pasar de 1,4 L en una hora se advierte antes de anotar; y quien tiene una enfermedad del riñón o del corazón le pregunta la meta a su médico. Cada dato de la guía tiene su fuente al lado: si cambias uno, vuelve a leerla.
+- **Avisos de agua.** Con la app abierta es un mensaje; recién minimizada, una notificación con «Ya lo tomé», que anota el vaso desde `web/sw.js` sin abrir la app. Con la app cerrada una web no puede avisar: para eso está el archivo de calendario. No prometas otra cosa.
+- **Trampolín, Penales y Quemadas** reemplazan a Ritmo. Lo que alguien ya había jugado de Ritmo se conserva (`AnyGame`), pero no se muestra. Para agregar un juego: reglas en un `*-sim.ts` sin three.js, dibujo en su clase con la misma forma que las demás (`auto`, `left`, `span`, `level`, `teach`, `best`, `reset`, `step`, `draw`, `stats`, `key`, `dispose`), y sumarlo a `GAME_IDS`, `lista.ts`, `retos.ts`, `reactions.ts` y `entry.ts`. Los récords nuevos van al final del código del ranking.
+- **Corre: la tía** (`tia.ts`, `caza.ts`). Es una tía cariñosa que quiere dar un beso: la gracia es que no se le puede arrancar. No te burles de su cuerpo ni la hagas de otra edad.
+- **Continuidad.** En los juegos las poses se mezclan al vuelo; `Poser.dt` le pone tope al giro de codos, manos y rodillas para que no se den vuelta de un cuadro a otro, y `Body.ease` funde un gesto con el siguiente. Para mirar una partida: `node tools/arena/mesa.mjs guion.js salida.jpg`.
+- `tests/descanso.test.ts` juega miles de veces cada juego: que siempre haya salida, que variar o apuntar mejor rinda más y que nada termine a medias. `tests/agua.test.ts` y `tests/agua.test.mjs` revisan el agua.
 
 ## Comida (versión 3.1)
 - `src/screens/food.tsx` conecta el registro de ingesta con LightW: tarjeta en Hoy, página «Comida» y respaldo. Todo lo propio de LightW va ahí.
