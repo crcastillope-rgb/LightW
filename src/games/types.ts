@@ -12,6 +12,7 @@ export interface GameProps {
   next: Next;
   /** Se juega solo, para mostrar cómo es antes de empezar. */ demo: boolean;
   /** Tapado por otra pantalla: no gastar batería dibujando. */ idle: boolean;
+  /** El teléfono cortó el 3D y no lo devolvió: arma el juego de nuevo. Sin esto, se avisa y ya. */ again?: () => void;
   /** Segundos de juego que quedan, según el reloj del descanso. */ left: () => number;
   /** Duración total del juego en segundos. */ span: number;
   /** Mejor marca guardada. */ best: number;

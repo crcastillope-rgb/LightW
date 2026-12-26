@@ -28,12 +28,14 @@ export class QuemadaSim {
   get hard() { return cl((this.t + this.level * 12) / 70, 0, 1); }
   /** Segundos que tarda en llegar un lanzamiento. */ get flight() { return 1.02 - 0.4 * this.hard; }
   step(dt0: number) {
-    this.slow = Math.max(0, this.slow - dt0); if (this.left !== Infinity) { this.left -= dt0; if (this.left <= 1.3 && !this.over) { this.over = true; this.show(''); this.on('finish', 0); } } let k = this.slow > 0 ? 0.32 : 1; const H = this.lesson(); if (H < 1) k *= H; const dt = dt0 * k; this.t += dt; if (this.auto) this.brain(dt);
+    this.slow = Math.max(0, this.slow - dt0); if (this.left !== Infinity) { this.left -= dt0; if (this.left <= 1.3 && !this.over) this.whistle(); } let k = this.slow > 0 ? 0.32 : 1; const H = this.lesson(); if (H < 1) k *= H; const dt = dt0 * k; this.t += dt; if (this.auto) this.brain(dt);
     this.wt -= dt0; if (this.want.length && (this.wt <= 0 || this.act(this.want[0]))) this.want = [];
     if (this.jt >= 0) { this.jt += dt; const x = this.jt / JT; if (x >= 1) { this.jt = -1; this.y = 0; this.on('land', 0); } else this.y = 4 * JH * x * (1 - x); } if (this.dt >= 0) { this.dt += dt; if (this.dt > DT) this.dt = -1; } const to = this.lane * LANE; this.zv += ((to - this.z) * 640 - this.zv * 46) * dt; this.z += this.zv * dt; this.stun = Math.max(0, this.stun - dt); this.inv = Math.max(0, this.inv - dt);
     if (this.cast >= 0) { const a = this.cast; this.cast += dt / 0.42; if (a < 0.62 && this.cast >= 0.62) this.fire(); if (this.cast >= 1) this.cast = -1; }
     this.team(dt); this.fly(dt); if (!this.auto && this.best > 20 && !this.rec && this.score > this.best) { this.rec = true; this.on('record', 0); }
   }
+  /** Pitazo final: lo que viene volando cae al piso y nadie más lanza, para que la celebración no se cruce con pelotas ni avisos. */
+  private whistle() { this.over = true; this.show(''); for (const b of this.balls) if (!b.mine && b.st === 'fly' && !b.seen) { b.st = 'roll'; b.vx = (110 - b.x) * 0.7; b.vz *= 0.3; b.t = 0.9; } for (const r of this.rivals) if (r.st === 'wind') { r.st = 'idle'; r.t = 0; } this.on('finish', 0); }
   private team(dt: number) {
     const R = this.rivals, busy = R.filter(r => r.st === 'wind').length, hard = this.hard; this.gap -= dt; for (const r of R) {
       r.t += dt; if (r.st === 'out') continue; const pace = r.esc > 0 ? 430 : 150; r.esc = Math.max(0, r.esc - dt); r.z += cl(r.to - r.z, -pace * dt, pace * dt); if (r.st === 'in') { if (r.t > 0) r.x = Math.max(FAR, r.x - 430 * dt); if (r.x <= FAR) { r.st = 'idle'; r.t = 0; } continue; }

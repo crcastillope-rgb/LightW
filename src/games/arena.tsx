@@ -24,12 +24,15 @@ export function Arena({ kind, ...props }: GameProps & { kind: GameId }) {
   const top = () => { const h = box.current?.closest('.jg')?.querySelector('.jg-h.pl')?.getBoundingClientRect(); return h ? h.bottom + 32 : 140; };
   const begin = () => { const g = G.current, p = P.current; if (!g) return; g.auto = p.demo; g.level = p.demo ? 1 : p.level; g.teach = !p.demo && p.teach; g.best = p.best; g.span = p.span; g.left = p.demo ? Infinity : p.left(); if ('label' in g) g.label = [p.next.ex.name, p.next.set]; if ('top' in g) g.top = top(); cx.current.n = {}; cx.current.hot(false); setHint(''); g.reset(); };
   useEffect(() => {
-    let dead = false, raf = 0, last = 0, tick = 0; cx.current = { pop: (...a) => P.current.pop(...a), hint: setHint, hot: on => box.current?.toggleAttribute('data-hot', on), n: {} }; const say = (e: string, d: any) => { if (!P.current.demo) react(kind, e, d, cx.current); };
+    let dead = false, raf = 0, last = 0, tick = 0, wait = 0, n = 0; const el = cv.current!; cx.current = { pop: (...a) => P.current.pop(...a), hint: setHint, hot: on => box.current?.toggleAttribute('data-hot', on), n: {} }; const say = (e: string, d: any) => { if (!P.current.demo) react(kind, e, d, cx.current); };
     load().then(async M => {
       const A = await M.loadAthlete(BASE); if (dead) return; const g = (G.current = M.create(kind, cv.current!, ov.current!, A, say, { skin: skin.peek() })); begin(); (window as any).__juego = g; setOk(true);
       const loop = (n: number) => { if (dead) return; raf = requestAnimationFrame(loop); const raw = (n - (last || n)) / 1000, dt = Math.min(0.06, raw); last = n; if (!dt || document.hidden || P.current.idle) return; if (!P.current.demo) g.left = P.current.left(); const k = Math.ceil(dt / 0.0175); for (let i = 0; i < k; i++) g.step(dt / k); g.draw(dt); if (raw < 0.2) g.st.pace(raw); if (++tick % 6 === 0) P.current.onStats(g.stats()); }; raf = requestAnimationFrame(loop);
     }).catch(e => { console.error('juego', e); if (!dead) setBad(true); });
-    return () => { dead = true; cancelAnimationFrame(raf); G.current?.dispose(); G.current = null; };
+    // si el teléfono corta el 3D casi siempre lo devuelve solo y el juego sigue donde iba; si no vuelve, se arma de nuevo en vez de quedar en negro
+    // (con la app minimizada se espera: lo devuelve recién al volver)
+    const back = () => clearTimeout(wait), look = () => { wait = window.setTimeout(() => { n = document.hidden ? 0 : n + 1; if (n < 2) look(); else if (P.current.again) P.current.again(); else { setOk(false); setBad(true); } }, 1300); }, cut = () => { back(); n = 0; if (!dead) look(); }; el.addEventListener('webglcontextlost', cut); el.addEventListener('webglcontextrestored', back);
+    return () => { dead = true; back(); cancelAnimationFrame(raf); el.removeEventListener('webglcontextlost', cut); el.removeEventListener('webglcontextrestored', back); G.current?.dispose(); G.current = null; };
   }, [kind]);
   useEffect(() => { begin(); }, [demo]);
   const code = encode(skin.value); useEffect(() => { G.current?.body.dress(skin.peek()); }, [code]);
