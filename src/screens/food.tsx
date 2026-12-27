@@ -47,8 +47,8 @@ const food = signal<Resumen | null | undefined>(undefined); let reg: Ingesta | n
 export function ingesta(): Ingesta {
   if (reg) return reg; const last = (k: 'kg' | 'waist' | 'fat') => [...body.peek()].reverse().find(x => x[k])?.[k];
   const r = (reg = crearIngesta({
-    // el margen evita que la barra salte hacia arriba al llegar al final de la página
-    tema: 'oscuro', colores: COLORS, css: '#tabs { margin-top: -78px }', perfil: { nombre: profile.peek().name, peso: last('kg'), cintura: last('waist'), grasa: last('fat') }, tipoDia: dayKind, fuerza: strength, medidas: () => body.value.map(x => ({ f: x.d, peso: x.kg, cintura: x.waist })), alMedir: keep,
+    // el margen evita que la barra salte hacia arriba al llegar al final de la página; la sombra plana tapa lo que se asomaba entre la barra y los botones del teléfono
+    tema: 'oscuro', colores: COLORS, css: '.raiz { zoom: .92 } #tabs { margin-top: -78px; box-shadow: 0 44px 0 12px var(--bg) }', perfil: { nombre: profile.peek().name, peso: last('kg'), cintura: last('waist'), grasa: last('fat') }, tipoDia: dayKind, fuerza: strength, medidas: () => body.value.map(x => ({ f: x.d, peso: x.kg, cintura: x.waist })), alMedir: keep,
     hoja: shut => { const l = openGhost(shut); return () => { if (l) close(l); }; }, alCambiar: s => { food.value = s; if (s) waterFromFood(s.agua, s.fecha); },
   }));
   // el agua es una sola: lo que se anota aquí aparece en Hoy, y al revés
@@ -71,5 +71,5 @@ export function openFood(from?: Element | null, add?: boolean) { openPage(() => 
 /** Tarjeta de Hoy: cuánto queda por comer. Con `quiet` aparece solo si ya hay registro. */
 export function FoodCard({ quiet }: { quiet?: boolean }) {
   useEffect(() => void ingesta(), []); const r = food.value; if (quiet && !r) return null; const left = r ? r.metaKcal - Math.round(r.kcal) : 0, p = r ? Math.min(1, r.proteina / r.metaProteina) : 0;
-  return <Section title="Comida"><div class="fd"><button type="button" class="fd-b" data-card onClick={q => openFood(q.currentTarget.closest('.fd'))}>{r ? <><b>{left >= 0 ? `Te quedan ${fmt0(left)}\u00a0kcal` : `Te pasaste por ${fmt0(-left)}\u00a0kcal`}</b><i style={{ '--w': `${Math.round(p * 100)}%` }} /><small>{fmt0(r.proteina)} de {fmt0(r.metaProteina)} g de proteína</small></> : r === null && <><b>Anota lo que comes</b><small>Calcula tus calorías y tu proteína según lo que entrenas.</small></>}</button>{r && <button type="button" class="rc-go" aria-label="Agregar comida" onClick={q => openFood(q.currentTarget.closest('.fd'), true)}><Icon n="plus" s={26} w={2.8} /></button>}</div></Section>;
+  return <Section title="Comida"><div class="fd"><button type="button" class="fd-b" data-card onClick={q => openFood(q.currentTarget.closest('.fd'))}>{r ? <><b>{left >= 0 ? `Te quedan ${fmt0(left)}\u00a0kcal` : `Te pasaste por ${fmt0(-left)}\u00a0kcal`}</b><i style={{ '--w': `${Math.round(p * 100)}%` }} /><small>{fmt0(r.proteina)} de {fmt0(r.metaProteina)} g de proteína</small></> : r === null && <><b>Anota lo que comes</b><small>Calcula tus calorías y tu proteína según lo que entrenas.</small></>}</button>{r && <button type="button" class="rc-go" aria-label="Agregar comida" onClick={q => openFood(q.currentTarget.closest('.fd'), true)}><Icon n="plus" s={23} w={2.8} /></button>}</div></Section>;
 }

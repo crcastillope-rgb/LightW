@@ -9,7 +9,7 @@ import { addToRoutine, openExercise } from './exercises';
 const Ref = ({ n }: { n: number }) => <a class="ref" href={CUELLO_SRC[n - 1].url} target="_blank" rel="noopener noreferrer" aria-label={`Fuente ${n}: ${CUELLO_SRC[n - 1].who}`}>{n}</a>;
 export const openCuello = (from?: Element | null) => openPage(() => <Cuello />, { from, key: 'cuello', label: 'Antes de entrenar el cuello' });
 /** Tarjeta que lleva a la página. */
-export const CuelloCard = () => <button type="button" class="esp-c" data-card onClick={e => openCuello(e.currentTarget)}><Pic e={ex('neck_iso')} /><span><b>Antes de entrenar el cuello</b><small>Cómo partir liviano y cuándo no conviene hacerlo</small></span><Icon n="right" s={22} /></button>;
+export const CuelloCard = () => <button type="button" class="esp-c" data-card onClick={e => openCuello(e.currentTarget)}><Pic e={ex('neck_iso')} /><span><b>Antes de entrenar el cuello</b><small>Cómo partir liviano y cuándo no conviene hacerlo</small></span><Icon n="right" s={20} /></button>;
 
 function Cuello() {
   return <><PageTop title={<h2>Cuello</h2>} /><div class="body has-bar esp">

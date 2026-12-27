@@ -18,6 +18,7 @@ const F: Record<string, string> = {
   // pestañas
   hoy: 'M4 6.500A1.500 1.500 0 0 1 5.500 5h13A1.500 1.500 0 0 1 20 6.500V9H4zM4 11h16v7.500a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18.500zM7 2.800h2.500V5H7zM14.500 2.800H17V5h-2.500z', rutinas: 'M2 9.500h2v5H2zM5 7h3v10H5zM9 10.700h6v2.600H9zM16 7h3v10h-3zM20 9.500h2v5h-2z', progreso: 'M4 13h3.600v7H4zM10.200 8.500h3.600V20h-3.600zM16.400 4H20v16h-3.600z', ejercicios: 'M12 2.500a2.600 2.600 0 1 1 0 5.200 2.600 2.600 0 0 1 0-5.200zM4 8.600h16v2.500h-4.800V21h-2.300v-5.500h-1.800V21H8.800v-9.900H4z',
 };
-export function Icon({ n, s = 24, w = 2.2, fill }: { n: string; s?: number; w?: number; fill?: boolean }) {
-  return F[n] ? <svg class="ico" width={s} height={s} viewBox="0 0 24 24" aria-hidden="true"><path d={F[n]} fill="currentColor" fill-rule="evenodd" /></svg> : <svg class="ico" width={s} height={s} viewBox="0 0 24 24" aria-hidden="true" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" stroke-width={w} stroke-linecap="round" stroke-linejoin="round"><path d={P[n] || ''} /></svg>;
+/** `s` = lado en puntos: crece y se achica con la pantalla, igual que la letra. */
+export function Icon({ n, s = 21, w = 2.2, fill }: { n: string; s?: number; w?: number; fill?: boolean }) {
+  const z = `width:calc(var(--u)*${s});height:calc(var(--u)*${s})`; return F[n] ? <svg class="ico" style={z} viewBox="0 0 24 24" aria-hidden="true"><path d={F[n]} fill="currentColor" fill-rule="evenodd" /></svg> : <svg class="ico" style={z} viewBox="0 0 24 24" aria-hidden="true" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" stroke-width={w} stroke-linecap="round" stroke-linejoin="round"><path d={P[n] || ''} /></svg>;
 }
