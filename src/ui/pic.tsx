@@ -54,5 +54,5 @@ export function Figure({ e, control, onState, roles }: { e: Exercise; control: {
     return () => { const top = stack[stack.length - 1] === me; stack.splice(stack.indexOf(me), 1); off(); io.disconnect(); if (top) stack[stack.length - 1]?.on(); };
   }, [e.id]);
   const spin = () => view?.reset();
-  return <div class={cx('fig', live && 'live')} ref={box} onDblClick={spin}>{u ? <img src={u} alt={`${e.name}: posición del ejercicio`} draggable={false} data-pic="hero" /> : <span class="pic none"><b>{e.name.slice(0, 1)}</b></span>}{live && <button type="button" class="ib fig-r" aria-label="Volver a la vista inicial" onClick={spin}><Icon n="spin" s={21} /></button>}</div>;
+  return <div class={cx('fig', live && 'live')} ref={box} onDblClick={spin}>{u ? <img src={u} alt={`${e.name}: posición del ejercicio`} draggable={false} data-pic="hero" /> : <span class="pic none"><b>{e.name.slice(0, 1)}</b></span>}{live && <button type="button" class="ib fig-r" aria-label="Volver a la vista inicial" onClick={spin}><Icon n="spin" s={19} /></button>}</div>;
 }

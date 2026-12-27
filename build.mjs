@@ -1,6 +1,6 @@
 /* Construye LightW.   node build.mjs [carpeta]            → sitio completo (por defecto, la raíz del repo: la que publica GitHub Pages)
                        node build.mjs [carpeta] --artefacto → versión para Claude: sin service worker ni manifest, con la letra incluida */
-import { build } from 'esbuild'; import { createHash } from 'node:crypto'; import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'; import { join, relative } from 'node:path';
+import { build } from 'esbuild'; import { createHash } from 'node:crypto'; import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'; import { dirname, join, relative } from 'node:path';
 const args = process.argv.slice(2), art = args.includes('--artefacto'), out = args.find(a => !a.startsWith('--')) || '.', { version } = JSON.parse(readFileSync('package.json', 'utf8')), app = join(out, 'app');
 const pub = 'servidor/publico.json', server = process.env.LW_SERVIDOR ? JSON.parse(process.env.LW_SERVIDOR) : existsSync(pub) ? JSON.parse(readFileSync(pub, 'utf8')) : { url: '', key: '' };
 if (existsSync(app)) rmSync(app, { recursive: true }); mkdirSync(join(app, 'fonts'), { recursive: true });
@@ -8,7 +8,9 @@ const base = { bundle: true, minify: true, format: 'esm', target: ['es2022', 'ch
 await build({ ...base, entryPoints: ['src/app.tsx'], outfile: join(app, 'app.js'), jsx: 'automatic', jsxImportSource: 'preact', define: { __VERSION__: JSON.stringify(version), __SERVER__: JSON.stringify(server) } });
 // el maniquí de las fichas y los juegos comparten three.js, que queda en su propio archivo
 await build({ ...base, entryPoints: { engine: 'src/engine/entry.ts', arena: 'src/arena/entry.ts' }, outdir: app, splitting: true, chunkNames: 'three' });
-await build({ ...base, format: undefined, entryPoints: ['src/styles.css'], outfile: join(app, 'app.css'), external: ['*.woff2'] });
+// en las hojas de estilo «44u» son 44 puntos: calc(var(--u) * 44). La escala está al comienzo de src/base.css
+const points = { name: 'puntos', setup: b => b.onLoad({ filter: /\.css$/ }, a => ({ contents: readFileSync(a.path, 'utf8').replace(/(?<![\w#.%])(-?\d*\.?\d+)u(?![\w-])/g, 'calc(var(--u) * $1)'), loader: 'css', resolveDir: dirname(a.path) })) };
+await build({ ...base, format: undefined, entryPoints: ['src/styles.css'], outfile: join(app, 'app.css'), external: ['*.woff2'], plugins: [points] });
 for (const f of ['athlete.js', 'athlete-maps.webp', 'athlete-id.png', 'img']) cpSync(join('public', f), join(app, f), { recursive: true }); const font = readFileSync('public/archivo.woff2');
 let html = readFileSync('web/index.html', 'utf8');
 if (art) { const css = join(app, 'app.css'); writeFileSync(css, readFileSync(css, 'utf8').replace(/url\("?fonts\/archivo\.woff2"?\)/, `url(data:font/woff2;base64,${font.toString('base64')})`)); rmSync(join(app, 'fonts'), { recursive: true }); html = html.replace('<!--HEAD-->', '<meta name="claude:search" content="LightW, un registro de gimnasio como Hevy. Muestra la rutina del día, propone peso y repeticiones para cada serie, cuenta el descanso y guarda entrenos, récords y medidas. Trae 151 ejercicios con un maniquí 3D anatómico, juegos para el descanso, un personaje con skins, puntos de la semana y ranking con amigos. Fondo ciruela oscuro con coral y violeta.">'); }

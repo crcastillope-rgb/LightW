@@ -17,5 +17,5 @@ export function Sortable<T>({ items, keyOf, render, onMove, class: c }: { items:
     }; hd.addEventListener('pointermove', move); hd.addEventListener('pointerup', stop); hd.addEventListener('pointercancel', stop);
   };
   const key = (e: KeyboardEvent, i: number) => { const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (d && i + d >= 0 && i + d < items.length) { e.preventDefault(); onMove(i, i + d); } };
-  return <div class={cx('sort', c)} ref={root}>{items.map((x, i) => <div class="so-r" key={keyOf(x, i)}>{render(x, i, <button type="button" class="ib so-h" data-nodrag aria-label="Mover (arrastra, o usa las flechas)" onPointerDown={e => start(e, i)} onKeyDown={e => key(e, i)}><Icon n="drag" s={22} /></button>)}</div>)}</div>;
+  return <div class={cx('sort', c)} ref={root}>{items.map((x, i) => <div class="so-r" key={keyOf(x, i)}>{render(x, i, <button type="button" class="ib so-h" data-nodrag aria-label="Mover (arrastra, o usa las flechas)" onPointerDown={e => start(e, i)} onKeyDown={e => key(e, i)}><Icon n="drag" s={20} /></button>)}</div>)}</div>;
 }

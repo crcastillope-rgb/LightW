@@ -11,7 +11,7 @@ import { openProgram, openRoutine } from './routines';
 const Ref = ({ s }: { s: Src }) => <a class="ref" href={SOURCES[s].url} target="_blank" rel="noopener noreferrer" aria-label={`Fuente ${num(s)}: ${SOURCES[s].who}`}>{num(s)}</a>;
 export const openEspalda = (from?: Element | null) => openPage(() => <Espalda />, { from, key: 'espalda', label: 'Espalda y hombros' });
 /** Tarjeta que lleva a la página. */
-export const EspaldaCard = () => <button type="button" class="esp-c" data-card onClick={e => openEspalda(e.currentTarget)}><Pic e={ex('cat_camel')} /><span><b>Antes de partir</b><small>Cuándo consultar y qué puedes esperar de estos ejercicios</small></span><Icon n="right" s={22} /></button>;
+export const EspaldaCard = () => <button type="button" class="esp-c" data-card onClick={e => openEspalda(e.currentTarget)}><Pic e={ex('cat_camel')} /><span><b>Antes de partir</b><small>Cuándo consultar y qué puedes esperar de estos ejercicios</small></span><Icon n="right" s={20} /></button>;
 
 function Espalda() {
   const p = PROGRAMS.find(x => x.id === 'espalda')!, mine = routineList.value.find(r => r.name === p.plan[0].name);

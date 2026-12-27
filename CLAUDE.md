@@ -16,7 +16,7 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 1. `npm install` la primera vez.
 2. Cambia `src/` (o `web/`). `npm run check` revisa los tipos.
 3. Si el cambio se nota en la app, sube `version` en `package.json` (2.0.0 → 2.0.1 si es un arreglo, 2.1.0 si es algo nuevo). El caché del teléfono lleva ese número: sin subirlo, el teléfono no se entera.
-4. `npm run build` y `npm test` (unos 9 minutos). Las pruebas usan datos inventados, celulares simulados y una base de datos que vive solo en la prueba.
+4. `npm run build` y `npm test` (unos 13 minutos). Las pruebas usan datos inventados, celulares simulados y una base de datos que vive solo en la prueba.
 5. Si tocaste cómo se guardan los datos o el service worker, corre también las dos pruebas de actualización, que `npm test` se salta: `OLD=carpeta-1.5 PUB=carpeta-publicada node --test tests/pwa.test.mjs`. Las versiones anteriores se sacan del historial con `git archive`.
 6. Si tocaste el 3D o un ejercicio, sigue `src/engine/CLAUDE.md`. Si tocaste un juego, sigue `src/arena/CLAUDE.md`.
 7. Commit en español que diga qué cambió para el usuario, con los archivos generados incluidos. Los cambios grandes van en una rama con pull request.
@@ -42,10 +42,15 @@ Si algo nuevo necesita una regla, súmala aquí en su tema. Este archivo no llev
 ## Diseño
 - **Lo que se toca tiene canto; lo que informa es plano.** Botones, celdas y chips llevan borde grueso abajo (`--e`, `--be`) y se hunden al presionar. No pongas bordes ni sombras a cosas que no se tocan.
 - **Cada color dice algo.** Coral `#ff5364`: lo que hay que hacer y el músculo principal. Violeta: descanso y apoyo. Dorado `#ffc555`: solo récords y objetivos cumplidos. Blanco papel: lo ya hecho (las series marcadas se ven «impresas»). El degradado coral-violeta va solo en el cartel principal.
-- **El peso se ve en la letra.** `heft()` engorda y ensancha la cifra según qué tan cerca está de tu máximo. Archivo es una letra variable: usa `font-weight` y `font-stretch`, no otra familia.
+- **Una sola escala** (`src/base.css`). Letra: solo `--t1` a `--t10`. Esquinas: `--r1` a `--r4`. Altos de lo que se toca: `--h1` a `--h3`. Los titulares con nombres de rutina o de ejercicio usan `<Title>`, que busca el tamaño más grande que cabe. No sumes otros tamaños: antes había 47 de letra y 38 de esquina, y se notaba.
+- **Se mide en puntos.** En las hojas de estilo, `44u` son 44 puntos: 1 px en un teléfono de 384 de ancho, un poco menos en uno chico y un poco más en uno grande. `build.mjs` lo convierte en `calc(var(--u) * 44)`. Usa px solo para bordes y sombras. Los `Icon` también van en puntos.
+- **Las cifras de una tabla van todas con la misma letra.** Antes engordaban según el peso y parecían de tamaños distintos. Archivo es una letra variable: usa `font-weight` y `font-stretch`, no otra familia.
+- **Nada queda debajo de las barras del teléfono.** Deja libres `--st` arriba y `--sb` abajo. Lo que flota al pie lleva un fondo que tapa lo que pasa por detrás.
 - El movimiento responde a un toque y muestra de dónde sale cada cosa (tarjeta → página, foto que crece, cifras que ruedan). Nada se anima porque sí. Todo pasa por `motion.ts`, que respeta «Menos movimiento».
+- **Las pestañas se pasan con el dedo** (`ui/swipe.ts`). Lo que se mueve de lado por su cuenta (gráficos, filas de chips, deslizadores) lleva `data-nodrag` o se desplaza solo, y ahí el gesto no parte. Bajo unos `Segments`, el contenido va dentro de `<Slide>`.
+- **Listas largas** en dos pasos (`List` en `screens/exercises.tsx`): primero lo que cabe en la pantalla y, terminado el movimiento, el resto.
 - Textos: frases normales, sin mayúsculas sostenidas, sin puntos medios entre datos, sin flechas en los botones. Los errores dicen qué pasó y qué hacer.
-- Pensado para una mano en 360 a 430 px de ancho. Lo importante queda abajo, al alcance del pulgar.
+- Pensado para una mano en 360 a 430 px de ancho, y sin romperse en 320. Lo importante queda abajo, al alcance del pulgar. `tests/medidas.test.mjs` recorre 26 pantallas en tres teléfonos y falla si algo queda cortado, encimado, fuera de la escala o difícil de tocar.
 - El maniquí no tiene cara.
 - Los colores y medidas están en `:root`, en `src/base.css`. `src/styles.css` solo junta las hojas.
 

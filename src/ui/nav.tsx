@@ -9,6 +9,8 @@ export type Tab = 'hoy' | 'rutinas' | 'gente' | 'progreso' | 'ejercicios';
 /** La comunidad se suma al partir, solo si hay servidor. */
 export const TABS: Tab[] = ['hoy', 'rutinas', 'gente', 'progreso', 'ejercicios'];
 export const tab = signal<Tab>('hoy'), tabDir = signal(0);
+/** La pestaña de al lado, mientras el dedo la trae (ui/swipe.ts). */
+export const peek = signal<{ t: Tab; d: number } | null>(null);
 type Kind = 'page' | 'sheet' | 'ghost';
 export interface Layer { id: number; kind: Kind; key?: string; body: () => ComponentChildren; origin: Origin | null; closing: { value: boolean }; from?: { y: number; s: number }; onClose?: () => void; cls?: string; label?: string; /** se puede cerrar arrastrando */ drag: boolean }
 export const layers = signal<Layer[]>([]);
@@ -37,8 +39,9 @@ export const closeKey = (key: string) => { const l = alive().find(x => x.key ===
 export const closeAll = () => back(alive().length);
 export const hasKey = (key: string) => alive().some(l => l.key === key);
 
-export function goTab(t: Tab) {
-  const p = tab.peek(); if (alive().length) closeAll(); if (p === t) { document.querySelector('.screen')?.scrollTo({ top: 0, behavior: 'smooth' }); return; } buzz('tap'); tabDir.value = Math.sign(TABS.indexOf(t) - TABS.indexOf(p)); tab.value = t;
+/** `quiet` = ya llegó con el dedo: no se anima de nuevo. */
+export function goTab(t: Tab, quiet = false) {
+  const p = tab.peek(); if (alive().length) closeAll(); if (p === t) { document.querySelector('.screen')?.scrollTo({ top: 0, behavior: 'smooth' }); return; } if (!quiet) buzz('tap'); tabDir.value = quiet ? 0 : Math.sign(TABS.indexOf(t) - TABS.indexOf(p)); tab.value = t;
   if (muted) { setTimeout(() => sync(p, t), 60); return; } sync(p, t);
 }
 function sync(p: Tab, t: Tab) { if (p === 'hoy') push(); else if (t === 'hoy' && history.state?.lw && history.state.tab !== 'hoy') { muted++; history.back(); setTimeout(replace, 80); } else replace(); }
