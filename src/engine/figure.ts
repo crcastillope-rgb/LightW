@@ -98,8 +98,8 @@ vec4 roleTex(vec2 uv){ vec2 p=uv*vec2(textureSize(uIds,0))-0.5; ivec2 i=ivec2(fl
     if (guest) for (const s of [-1, 1]) { q.set(target.x, box.max.y + 16, s * 14); PTS.push(q.clone()); box.expandByPoint(q); }
     box.getCenter(target);
   }
-  let drag: { x: number; y: number; t: number } | null = null; canvas.style.touchAction = 'pan-y';
-  const down = (e: PointerEvent) => { drag = { x: e.clientX, y: e.clientY, t: e.timeStamp }; vth = 0; canvas.setPointerCapture(e.pointerId); }, move = (e: PointerEvent) => { if (!drag) return; const dx = e.clientX - drag.x; vth = -dx * 0.009; th += vth; ph = clamp(ph - (e.clientY - drag.y) * 0.006, 0.4, 1.52); drag = { x: e.clientX, y: e.clientY, t: e.timeStamp }; goal = need(); }, up = () => { drag = null; };
+  let drag: { id: number; x: number; y: number; t: number } | null = null; /* gira con un dedo: el segundo no lo hace saltar */ canvas.style.touchAction = 'pan-y';
+  const down = (e: PointerEvent) => { if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp }; vth = 0; canvas.setPointerCapture(e.pointerId); }, move = (e: PointerEvent) => { if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x; vth = -dx * 0.009; th += vth; ph = clamp(ph - (e.clientY - drag.y) * 0.006, 0.4, 1.52); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp }; goal = need(); }, up = (e: PointerEvent) => { if (e.pointerId === drag?.id) drag = null; };
   canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   function size() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return false; const p = R.getPixelRatio(); if (canvas.width === Math.floor(w * p) && canvas.height === Math.floor(h * p)) return false; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); return true; }
 

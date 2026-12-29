@@ -8,7 +8,7 @@ import { bestStreak, between, muscleSets, streak, weeks } from '../core/stats';
 import type { BodyEntry, Workout } from '../core/types';
 import { fromUnit, LB } from '../core/units';
 import { addDays, ago, cap, dayKey, daysBetween, duration, fmt0, fmt1, fmtDate, joinY, keyDate, monthKey, MONTHS, plural, startOfWeek } from '../core/util';
-import { body, bodyWeight, ex, index, profile, removeBody, saveBody, unit, volText } from '../data/store';
+import { body, bodyWeight, ex, index, patchProfile, profile, removeBody, saveBody, unit, volText } from '../data/store';
 import { kmText } from '../ruta/texto';
 import { BodyMap, heat } from '../ui/bodymap';
 import { Bars, Calendar, LineChart } from '../ui/charts';
@@ -22,6 +22,8 @@ import { DuoStrip } from './duo';
 import { openRoutes, trips, type Trip } from './rutas';
 import { openDay, openSummary, prText } from './summary';
 
+/** La meta de días, desde la misma frase que dice cómo vas. */
+function openGoalDays() { const B = () => <><SheetTop title="Tu meta por semana" text="De esto salen tu racha y parte de tus puntos." /><div class="menu"><div class="line"><span class="li-t"><b>Días que quieres ir</b></span><Stepper label="Días que quieres ir" value={profile.value.goal} min={1} max={7} show={String} onChange={goal => patchProfile({ goal })} /></div></div></>; openSheet(() => <B />, { label: 'Tu meta por semana' }); }
 type View = 'res' | 'his' | 'cue'; export const view = signal<View>('res'); const pick = signal<string>(''), span = signal<'w' | 'm'>('m');
 export function ProgressScreen() { return <><header class="top"><h1>Progreso</h1></header><Segments label="Progreso" value={view.value} onChange={v => (view.value = v)} options={[['res', 'Resumen'], ['his', 'Historial'], ['cue', 'Cuerpo']]} /><Slide i={['res', 'his', 'cue'].indexOf(view.value)}>{view.value === 'res' ? <Summary_ /> : view.value === 'his' ? <History /> : <Body />}</Slide></>; }
 
@@ -29,7 +31,7 @@ function Summary_() {
   const ix = index.value, now = Date.now(), goal = profile.value.goal, wk = useMemo(() => weeks(ix, 12), [ix]), ins = useMemo(() => insights(ix, ex, goal), [ix, goal]), st = streak(ix), month = ix.list.filter(w => monthKey(w.start) === monthKey(now)).length; if (!ix.list.length) return <Empty title="Aquí verás cómo avanzas" text="Con tu primer entreno aparecen tus semanas, tus récords y las curvas de cada ejercicio." />;
   const lab = (t: number) => { const d = new Date(t); return `Semana del ${d.getDate()} de ${MONTHS[d.getMonth()]}`; }, top = [...ix.byEx.entries()].filter(([k]) => ex(k).metric !== 'cardio' && !ex(k).gone && !soft(ex(k))).sort((a, b) => b[1].filter(x => x.t > addDays(now, -90)).length - a[1].filter(x => x.t > addDays(now, -90)).length || b[1].length - a[1].length).slice(0, 8).map(x => x[0]), id = top.includes(pick.value) ? pick.value : top[0], prs = ix.list.flatMap(w => (ix.prs.get(w.id) || []).map(p => ({ p, w }))).slice(0, 6);
   return <><div class="marks big"><div><b>{st || bestStreak(ix)}</b><span>{!st ? 'semanas, tu mejor racha' : st === 1 ? 'semana seguida' : 'semanas seguidas'}</span></div><div><b>{month}</b><span>{month === 1 ? 'entreno' : 'entrenos'} en {MONTHS[new Date(now).getMonth()]}</span></div><div><b>{ix.list.length}</b><span>en total</span></div></div>
-    {ins.length > 0 && <Section title="Lo que dicen tus datos"><div class="ins">{ins.map(i => <button type="button" class={'in-' + i.kind} onClick={() => { if (i.ex) openExercise(i.ex); else if (i.zone) cover(4); }}><Icon n={i.kind === 'up' ? 'up' : i.kind === 'stall' ? 'minus' : i.kind === 'gap' ? 'eye' : 'check'} s={20} w={3} /><span><b>{i.title}</b><small>{i.text}</small></span></button>)}</div></Section>}
+    {ins.length > 0 && <Section title="Lo que dicen tus datos"><div class="ins">{ins.map(i => <button type="button" class={'in-' + i.kind} onClick={() => { if (i.ex) openExercise(i.ex); else if (i.zone) cover(4); else openGoalDays(); }}><Icon n={i.kind === 'up' ? 'up' : i.kind === 'stall' ? 'minus' : i.kind === 'gap' ? 'eye' : 'check'} s={20} w={3} /><span><b>{i.title}</b><small>{i.text}</small></span></button>)}</div></Section>}
     <Section title="Días por semana"><Bars label="Días entrenados por semana" goal={goal} max={6} show={v => plural(v, 'día', 'días')} data={wk.map((w, i) => ({ label: i === 11 ? 'hoy' : i % 3 === 2 ? fmtDate(w.start, { day: 'numeric', month: 'short' }).replace('.', '') : '', v: w.days, hint: i === 11 ? 'esta semana' : lab(w.start) }))} /></Section>
     <Kms now={now} />{id && <Section title="Fuerza"><div class="chips" data-nodrag>{top.map(k => <Chip on={k === id} onClick={() => (pick.value = k)}>{ex(k).name}</Chip>)}</div><Strength id={id} /></Section>}
     <Muscles now={now} />{prs.length > 0 && <Section title="Últimos récords"><div class="prs">{prs.map(({ p, w }) => { const [a, b] = prText(p); return <button type="button" class="pr" onClick={q => openSummary(w.id, false, q.currentTarget)}><Icon n="trophy" s={21} /><span><b>{ex(p.ex).name}</b><small>{cap(ago(w.start))}. {cap(b)}</small></span><em>{a}</em></button>; })}</div></Section>}

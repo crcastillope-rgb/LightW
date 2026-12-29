@@ -13,14 +13,16 @@ export const multOf = (n: number) => (n >= 9 ? 5 : n >= 6 ? 4 : n >= 4 ? 3 : n >
 
 export class SaltaSim {
   auto = true; left = Infinity; span = 60; level = 0; teach = false; best = 0; t = 0; score = 0; mult = 1; streak = 0; bestStreak = 0; tricks = 0; perfects = 0; flops = 0; discs_ = 0; /** la más alta, en cm */ peak = 0; over = false;
-  phase: 'air' | 'mat' | 'flop' = 'mat'; /** avance del apoyo en la lona */ s = 0; /** altura de los pies sobre la lona */ y = 0; v = 0; vn = V0; /** giro hacia adelante (+) o atrás (−) */ a = 0; w = 0; dir = 1; hold = false; /** pirueta: grados que lleva y hasta dónde va */ tw = 0; twTo = 0; twists = 0; /** cuánto está recogido, 0–1 */ tuck = 0; /** error al caer, para enderezarse en la lona */ e0 = 0; /** golpe con el que cayó */ hit = V0; dizzy = 0; last = ''; hops = 0; discs: { y: number; got: number }[] = []; hoop: { y: number; st: 0 | 1 | -1; t: number } | null = null; private hint: SaltaEvents['hint'] = ''; private seen = 0; private plan = { n: 0, dir: 1, tw: 0 }; private rec = false; private vy = 0;
+  phase: 'air' | 'mat' | 'flop' = 'mat'; /** avance del apoyo en la lona */ s = 0; /** altura de los pies sobre la lona */ y = 0; v = 0; vn = V0; /** giro hacia adelante (+) o atrás (−) */ a = 0; w = 0; dir = 1; hold = false; /** dedo apoyado antes de despegar: parte a girar apenas sale (−1, 0, 1) */ private want = 0; private wantTw = false; /** pirueta: grados que lleva y hasta dónde va */ tw = 0; twTo = 0; twists = 0; /** cuánto está recogido, 0–1 */ tuck = 0; /** error al caer, para enderezarse en la lona */ e0 = 0; /** golpe con el que cayó */ hit = V0; dizzy = 0; last = ''; hops = 0; discs: { y: number; got: number }[] = []; hoop: { y: number; st: 0 | 1 | -1; t: number } | null = null; private hint: SaltaEvents['hint'] = ''; private seen = 0; private plan = { n: 0, dir: 1, tw: 0 }; private rec = false; private vy = 0;
   constructor(private on: <K extends keyof SaltaEvents>(e: K, d: SaltaEvents[K]) => void, private rnd: () => number = Math.random) {}
-  reset() { Object.assign(this, { t: 0, score: 0, mult: 1, streak: 0, bestStreak: 0, tricks: 0, perfects: 0, flops: 0, discs_: 0, peak: 0, over: false, phase: 'mat', s: 0.3, y: 0, v: 0, vn: this.auto ? 1700 : V0, a: 0, w: 0, dir: 1, hold: false, tw: 0, twTo: 0, twists: 0, tuck: 0, e0: 0, hit: 500, dizzy: 0, last: '', hops: 0, discs: [], hoop: null, hint: '', seen: 0, rec: false, vy: 0 }); }
+  reset() { Object.assign(this, { t: 0, score: 0, mult: 1, streak: 0, bestStreak: 0, tricks: 0, perfects: 0, flops: 0, discs_: 0, peak: 0, over: false, phase: 'mat', s: 0.3, y: 0, v: 0, vn: this.auto ? 1700 : V0, a: 0, w: 0, dir: 1, hold: false, want: 0, wantTw: false, tw: 0, twTo: 0, twists: 0, tuck: 0, e0: 0, hit: 500, dizzy: 0, last: '', hops: 0, discs: [], hoop: null, hint: '', seen: 0, rec: false, vy: 0 }); }
   get spin() { return SPIN + Math.min(6, this.level) * 12; }
   /** Dedo abajo: `side` 1 gira hacia adelante, −1 hacia atrás. */
-  press(side: number) { if (this.auto || this.over || this.phase !== 'air' || this.hold) return; this.hold = true; this.dir = side < 0 ? -1 : 1; this.on('tuck', this.dir); this.show(''); }
-  release() { if (!this.hold) return; this.hold = false; if (this.phase === 'air') this.on('open', 0); }
-  spinAround() { if (this.over || this.phase !== 'air' || this.twTo - this.tw > 200) return; this.twTo += 360; this.on('twist', 0); if (this.hint === 'twist') this.show(''); }
+  press(side: number) { if (this.auto || this.over || this.hold) return; this.want = side < 0 ? -1 : 1; if (this.phase === 'air') this.tuckIn(); }
+  /** ¿Hay un dedo esperando a que despegue? */ get ready() { return this.want !== 0; }
+  private tuckIn() { this.hold = true; this.dir = this.want; this.want = 0; this.on('tuck', this.dir); this.show(''); }
+  release() { this.want = 0; if (!this.hold) return; this.hold = false; if (this.phase === 'air') this.on('open', 0); }
+  spinAround() { if (this.over) return; if (this.phase !== 'air') { this.wantTw = true; return; } if (this.twTo - this.tw > 200) return; this.twTo += 360; this.on('twist', 0); if (this.hint === 'twist') this.show(''); }
   private show(h: SaltaEvents['hint']) { if (h !== this.hint) { this.hint = h; this.on('hint', h); } }
   /** Cuánto falta para tocar la lona. */ get fall() { return (this.v + Math.sqrt(this.v * this.v + 2 * G * Math.max(0, this.y))) / G; }
   /** Con qué ángulo caería si soltara en este momento. */
@@ -34,6 +36,7 @@ export class SaltaSim {
     }
     if (this.phase === 'flop') { this.s += dt / (MAT * 1.25); this.y = -46 * Math.sin(Math.PI * Math.min(1, this.s)); if (this.s >= 1) this.jump(); return; }
     this.vy = this.v; this.v -= G * dt; const y0 = this.y; this.y += this.v * dt; if (this.vy > 0 && this.v <= 0) this.apex();
+    if (this.y > 30) { if (this.want && !this.hold) this.tuckIn(); if (this.wantTw) { this.wantTw = false; this.spinAround(); } }
     // giro: recogido gira rápido; estirado se frena y se endereza
     this.tuck += ((this.hold ? 1 : 0) - this.tuck) * Math.min(1, dt * 15); const to = this.hold ? this.dir * this.spin : -off(this.a) * this.aid; this.w += (to - this.w) * Math.min(1, dt * (this.hold ? 13 : DAMP)); this.a += this.w * dt; if (this.tw < this.twTo) this.tw = Math.min(this.twTo, this.tw + dt * 760);
     for (const d of this.discs) if (!d.got && ((y0 < d.y && this.y >= d.y) || (y0 > d.y && this.y <= d.y))) { d.got = 1; this.discs_++; this.score += this.mult; this.on('disc', this.discs_); }
@@ -48,7 +51,7 @@ export class SaltaSim {
   }
   private apex() { if (this.y > this.peak + 25) { const was = this.peak; this.peak = this.y; if (was > 0 && this.y > 500) this.on('high', Math.round(this.y / 10) / 10); } }
   private touch() {
-    const e = off(this.a), flips = Math.abs(Math.round(this.a / 360)), left = this.twTo - this.tw, tw = Math.round((left > 90 ? this.tw : this.twTo) / 360), dir = this.a < 0 ? -1 : 1; this.hit = -this.v; this.y = 0; this.hold = false; this.show('');
+    const e = off(this.a), flips = Math.abs(Math.round(this.a / 360)), left = this.twTo - this.tw, tw = Math.round((left > 90 ? this.tw : this.twTo) / 360), dir = this.a < 0 ? -1 : 1; this.hit = -this.v; this.y = 0; this.hold = false; this.want = 0; this.wantTw = false; this.show('');
     if (Math.abs(e) > GOOD) { // cayó de guata, de espalda o de cabeza
       this.phase = 'flop'; this.s = 0; this.e0 = e > 0 ? 90 : -90; this.a = this.e0; this.vn = Math.max(900, this.vn * 0.62); this.flops++; this.streak = 0; this.dizzy = 1.5; if (this.mult > 1) { this.mult = 1; this.on('mult', 1); } this.last = ''; this.on('flop', 0); return;
     }

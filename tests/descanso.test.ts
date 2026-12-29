@@ -62,6 +62,22 @@ test('quemadas: tope de tres pelotas, y al enseñar el tiempo casi se detiene ha
 });
 
 // ---- corre: la tía ----
+// ---- lo que se hace un poco antes de tiempo también cuenta ----
+test('trampolín: apretar sobre la lona y mantener parte girando al despegar, y soltar antes no', () => {
+  const S = new SaltaSim(() => {}, seeded(3)); S.auto = false; S.left = 60; S.reset(); assert.equal(S.phase, 'mat'); S.press(-1); assert.equal(S.hold, false, 'en la lona todavía no gira'); while (S.phase !== 'air') S.step(H); while (S.y < 60) S.step(H); assert.equal(S.hold, true); assert.equal(S.dir, -1); S.release(); while (S.phase === 'air') S.step(H);
+  while (S.phase !== 'air') { if (S.s < 0.5) S.press(1); else S.release(); S.step(H); } while (S.y < 90) S.step(H); assert.equal(S.hold, false); while (S.phase === 'air') S.step(H); S.spinAround(); while (S.phase !== 'air') S.step(H); while (S.y < 90) S.step(H); assert.equal(S.twTo, 360, 'la pirueta pedida en la lona sale al despegar');
+});
+test('penales: un tiro dibujado mientras se ve cómo terminó el anterior espera su turno, y con la pelota en el aire no se cuela otro', () => {
+  const S = new PenalSim(() => {}, seeded(8)), q = { z: 200, y: 120, bend: 0, T: 0.6 }; S.auto = false; S.left = 60; S.reset(); while (S.s < 0.1) S.step(H); assert.equal(S.shoot(q), true); while (S.phase === 'run') S.step(H); assert.equal(S.shoot(q), false); while (S.phase !== 'end') S.step(H); assert.equal(S.shots, 1); while (S.s < 0.2) S.step(H); const n = S.n; S.shoot(q); assert.equal(S.n, n, 'primero se alcanza a ver qué pasó'); let t = 0; while (S.shots < 2 && t < 2) { S.step(H); t += H; } assert.equal(S.shots, 2); assert.equal(S.n, n + 1); assert.ok(t < 0.5, `salió a los ${t.toFixed(2)} s`);
+});
+test('quemadas: si una pelota falla se puede lanzar otra al mismo rival altiro, y un pelotazo no bota la que ibas a lanzar', () => {
+  const S = new QuemadaSim(() => {}, seeded(4)); S.auto = false; S.left = 90; S.reset(); while (!S.rivals.every(r => r.st === 'idle')) S.step(H); S.rivals = S.rivals.slice(0, 1); const r = S.rivals[0]; r.next = 99; S.ammo = 3; assert.equal(S.tap(), true); while (!S.balls.some(b => b.mine)) S.step(H); r.z += 120; r.to = r.z; while (S.balls.some(b => b.mine && b.st === 'fly')) { r.next = 99; S.step(H); } assert.equal(r.st, 'idle', 'la esquivó'); while (S.cast >= 0) S.step(H); assert.ok(S.balls.some(b => b.mine), 'la pelota todavía rueda'); assert.equal(S.tap(), true, 'y se le puede lanzar otra');
+  const n = S.ammo; (S as any).hurt({ st: 'fly', vx: -900, vy: 0, vz: 0 }); assert.equal(S.ammo, n + 1); assert.equal(S.cast, -1); S.tap(); assert.equal(S.cast, -1); let t = 0; while (S.cast < 0 && t < 1) { r.next = 99; S.step(H); t += H; } assert.ok(S.cast >= 0 && t < 0.5, `el toque que llegó antes de reponerse sale solo (${t.toFixed(2)} s)`);
+});
+test('quemadas: agacharse en el aire baja rápido sin saltarse el camino', () => {
+  const S = new QuemadaSim(() => {}, seeded(4)); S.auto = false; S.left = 90; S.reset(); for (const at of [0.08, 0.2, 0.4]) { S.swipe('u'); let y = 0, top = 0, t = 0; while (S.jt < at) S.step(H); S.swipe('d'); y = S.y; while (S.y > 0 && t < 1) { S.step(H); t += H; top = Math.max(top, Math.abs(S.y - y)); y = S.y; } assert.ok(top < 22, `de un cuadro a otro se movió ${top.toFixed(0)} cm`); assert.ok(t < 0.24, `cayó en ${t.toFixed(2)} s`); S.step(H); assert.ok(S.dt >= 0, 'y al caer queda agachado'); while (S.dt >= 0) S.step(H); }
+});
+
 test('la tía: un choque la acerca, dos seguidos la dejan encima, y corriendo bien se queda atrás', () => {
   assert.ok(RULE.start + RULE.crash < 1, 'un choque solo no basta'); assert.ok(RULE.start + 2 * RULE.crash >= 1, 'dos seguidos sí'); let n = RULE.start + RULE.crash; for (let i = 0; i < 60 * 12; i++) n = calmDown(n, H, false, false); assert.ok(n + RULE.crash < 1, 'con doce segundos limpios ya se salvó'); assert.equal(calmDown(0.02, 1, false, false), 0); assert.equal(calmDown(0.5, 1, false, true), 0.5, 'aturdido no se aleja'); assert.ok(calmDown(0.8, 1, true, false) < 0.1, 'con turbo la deja botada'); assert.ok(gapOf(0) > 1200 && gapOf(1) === 60 && gapOf(0.4) > gapOf(0.6)); assert.ok(RULE.late > 5, 'no lo pilla si el descanso está por terminar'); assert.ok(SAYS.every(s => s.length < 20));
 });

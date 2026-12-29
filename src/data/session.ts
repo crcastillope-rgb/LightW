@@ -5,7 +5,8 @@ import { FIELDS, NEEDS, type Field, type Live, type LiveItem, type LiveSet, type
 import { soft } from '../core/exercises';
 import { fit, fromUnit, toUnit, type Unit } from '../core/units';
 import { clone, fmtKg, uid } from '../core/util';
-import { bodyWeight, editLive, ex, index, kgNum, live, prefs, profile, rack, removeRoutine, routines, saveRoutine, saveWorkout, setLive, setUnit, unit } from './store';
+import type { Next } from '../games/types';
+import { bodyWeight, editLive, ex, index, kgNum, live, prefs, profile, rack, removeRoutine, routines, saveRoutine, saveWorkout, setLive, setUnit, sideOf, sideText, unit } from './store';
 
 const pick = (s: SetData | null | undefined): SetData | undefined => { if (!s) return undefined; const o: SetData = { kind: s.kind }; for (const k of ['kg', 'reps', 'secs', 'mins', 'km'] as const) if (s[k] != null) o[k] = s[k]; return Object.keys(o).length > 1 ? o : undefined; };
 /** Pone a cada serie su meta: la del entrenador si está activo; si no, lo de la última vez o lo escrito en la rutina. */
@@ -78,5 +79,11 @@ export { removeRoutine };
 export function setText(e: { id?: string; metric: string }, s: SetData, how?: 'bare' | 'full'): string {
   if (e.metric === 'time') return `${s.secs ?? '–'} s`; if (e.metric === 'cardio') return [s.mins != null && `${fmtKg(s.mins)} min`, s.km != null && `${fmtKg(s.km)} km`].filter(Boolean).join(', ') || '–';
   const u = unit(e.id), tail = how === 'full' || (u === 'lb' && how !== 'bare') ? ' ' + u : ''; if (s.kg) return `${e.metric === 'body' ? '+' : ''}${kgNum(s.kg, e.id)}${tail} × ${s.reps ?? '–'}`; return e.metric === 'body' || s.reps != null ? `${s.reps ?? '–'} reps` : '–';
+}
+/** La serie que viene después del descanso en curso. */
+export function nextOf(l: Live | null): Next | null {
+  const r = l?.rest; if (!l || !r) return null; const q = nextSet(l, r.i, r.j); if (!q) return null; const it = l.items[q[0]], e = ex(it.ex), s = it.sets[q[1]], v: any = { kind: s.kind }; for (const f of ['kg', 'reps', 'secs', 'mins', 'km'] as const) v[f] = s[f] ?? ghost(it, q[1], f);
+  const n = it.sets.filter(x => isWork(x) && x.kind !== 'drop').length;
+  return { ex: e, i: q[0], j: q[1], set: setTag(it.sets, q[1], true) + (s.kind === 'normal' ? ` de ${n}` : ''), text: missing(it, q[1]) ? '' : setText(e, v, 'full'), side: sideOf(e, v.kg), per: sideText(e, v.kg) };
 }
 export type { LiveSet };

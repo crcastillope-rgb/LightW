@@ -8,6 +8,7 @@ import { goalText } from '../src/core/goals';
 import { gradeOf } from '../src/core/grade';
 import { fixText, importRows, parseCSV, parseDate } from '../src/core/importers';
 import { joinInto } from '../src/core/join';
+import { spoken } from '../src/ruta/voz';
 import { cleanLive, cleanProfile, cleanRoutine, cleanSet, cleanWorkout, counts, makeBackup, merge, readBackup, toCSV, toData } from '../src/core/migrate';
 import { PROGRAMS, programRoutines } from '../src/core/programs';
 import { buildIndex, e1rm, lastSets, muscleSets, sameSet, streak, volumeOf, weeks } from '../src/core/stats';
@@ -132,4 +133,8 @@ test('una ruta se guarda limpia, y si viene mal el entreno no se pierde', () => 
 });
 test('preferencias de las rutas: se leen con cuidado y «no mostrar la partida» no se olvida', () => {
   const p = (route: unknown) => toData({ profile: { goal: 3, route } }).profile.route; assert.deepEqual(p({ voice: { correr: false, trekking: true, volar: true }, look: 'noche', flat: true, whole: false, last: 'senderismo' }), { voice: { correr: false, trekking: true }, look: 'noche', flat: true, whole: false, last: 'senderismo' }); assert.equal(p({ look: 'rosado', last: 5 }), undefined); assert.equal(p('x'), undefined); assert.equal(p({ whole: true })!.whole, true);
+});
+test('accesibilidad: guarda solo lo que cambió, ignora lo que no conoce, y la voz lee bien los números', () => {
+  const a = (access: unknown) => toData({ profile: { goal: 3, access } }).profile.access; assert.equal(a(undefined), undefined); assert.equal(a({ size: 0, pace: 7, voice: 'sí', keys: false }), undefined); assert.deepEqual(a({ size: 2, contrast: true, long: true, voice: true, flash: true, pace: 1, keys: true, otra: 1 }), { size: 2, contrast: true, long: true, voice: true, flash: true, pace: 1, keys: true });
+  assert.equal(spoken('80 kg × 8'), '80 kilos, 8 repeticiones'); assert.equal(spoken('43,1 kg × 1'), '43,1 kilos, 1 repetición'); assert.equal(spoken('135 lb × 10'), '135 libras, 10 repeticiones'); assert.equal(spoken('12 reps'), '12 repeticiones'); assert.equal(spoken('30 s'), '30 segundos'); assert.equal(spoken('20 min, 5 km'), '20 minutos, 5 kilómetros'); assert.equal(spoken('+10 kg × 6'), 'más 10 kilos, 6 repeticiones'); assert.equal(spoken(''), '');
 });

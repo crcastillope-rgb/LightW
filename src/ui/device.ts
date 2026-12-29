@@ -7,6 +7,7 @@ import { litres } from '../core/agua';
 import { nextSet, setTag } from '../data/session';
 import { clone, dayKey } from '../core/util';
 import { apkAwake, apkSave, apkShare, askNote, canNote, has, inShell, NOTE, note, noteOk } from './apk';
+import { restOver } from './acceso';
 import { buzz } from './motion';
 
 export const inClaude = !!(window as any).claude?.use;
@@ -29,7 +30,7 @@ export function adjustRest(sec: number) { editLive(l => { if (!l.rest) return; c
 export function skipRest() { editLive(l => (l.rest = null)); hush(); }
 /** Mantiene sonido, vibración y aviso al día con el descanso guardado. */
 export function setupRest() {
-  let last = 0; effect(() => { const r = live.value?.rest, end = r?.end || 0; if (end === last) return; last = end; clearTimeout(endT); hush(); sync(); const left = end - Date.now(); if (left <= 0) return; beepIn(left / 1000); endT = window.setTimeout(() => { buzz('pr'); setTimeout(() => { if (live.value?.rest?.end === end) editLive(l => (l.rest = null)); }, 2500); }, left); });
+  let last = 0; effect(() => { const r = live.value?.rest, end = r?.end || 0; if (end === last) return; last = end; clearTimeout(endT); hush(); sync(); const left = end - Date.now(); if (left <= 0) return; beepIn(left / 1000); endT = window.setTimeout(() => { buzz('pr'); restOver(); setTimeout(() => { if (live.value?.rest?.end === end) editLive(l => (l.rest = null)); }, 2500); }, left); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) sync(true); else clear(); });
 }
 /** Aviso de agua. Con la app a la vista es un mensaje dentro de ella; si no, una notificación con un botón que anota el vaso. */
