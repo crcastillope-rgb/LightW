@@ -6,9 +6,9 @@ import { soft, ZONES } from '../core/exercises';
 import { programRoutines, PROGRAMS, type Program } from '../core/programs';
 import { isWork, lastSets, muscleSets } from '../core/stats';
 import type { Routine, RoutineItem, Workout } from '../core/types';
-import { ago, cap, clone, DAY1, DAYS, duration, fmtKg, HOUR, joinY, median, plural, uid } from '../core/util';
+import { ago, cap, clone, DAY1, DAYS, duration, fmtKg, joinY, plural, uid } from '../core/util';
 import { ex, index, isSoft, nextOrder, prefs, profile, removeRoutine, routineList, routines, saveRoutine, unit } from '../data/store';
-import { freshSets, setText } from '../data/session';
+import { freshSets, setText, usual } from '../data/session';
 import { BodyMap, HEAT, heat } from '../ui/bodymap';
 import { closePad, Keypad, pad } from '../ui/keypad';
 import { Button, Chip, Empty, Icon, IconButton, Line, PageTop, Section, SheetTop, Stepper, TextField, Title, cx, menu, nice, prompt, toast } from '../ui/kit';
@@ -23,8 +23,7 @@ import { EspaldaCard } from './espalda';
 
 export const daysText = (d: number[]) => (d.length === 7 ? 'Todos los días' : d.length ? cap(joinY(d.map(x => DAYS[x - 1]))) : 'Sin día fijo');
 export const setsOf = (r: { items: { sets: any[] }[] }) => r.items.reduce((a, i) => a + i.sets.filter(isWork).length, 0);
-/** Cuánto dura: lo que te demoras de verdad si ya la hiciste; si no, una estimación por series y descansos. */
-export function estimate(r: Routine): number { const h = index.value.list.filter(w => w.rid === r.id && w.end - w.start < 3 * HOUR).slice(0, 6).map(w => w.end - w.start); if (h.length >= 2) return median(h); let s = 0; for (const it of r.items) { const rest = it.rest ?? prefs(it.ex).rest ?? profile.value.rest, e = ex(it.ex), m = e.metric; for (const q of it.sets) s += (m === 'cardio' ? (q.mins || 10) * 60 : (q.secs || 42) * (e.side ? 2 : 1)) + (q.kind === 'warmup' ? Math.min(60, rest) : rest); s += 45; } return s * 1000; }
+export const estimate = (r: Routine) => usual(r.id, r.items).ms;
 export const routineZones = (r: Routine) => { const z = muscleSets([{ items: r.items } as unknown as Workout], ex).zone; return Object.entries(z).sort((a, b) => b[1] - a[1]).filter(x => x[1] >= 2).slice(0, 3).map(x => (ZONES[x[0]] || x[0]).toLowerCase()); };
 const open = signal<Record<string, boolean>>({});
 

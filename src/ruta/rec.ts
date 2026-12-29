@@ -1,5 +1,6 @@
 /** Grabadora de rutas: junta el GPS, las cuentas, el guardado y los avisos. Las pantallas solo la miran, y sigue andando aunque se cierren. */
 import { batch, signal } from '@preact/signals';
+import { QUIET } from '../core/hora';
 import { fmt1, uid } from '../core/util';
 import type { Workout } from '../core/types';
 import { clearRec, readRec, readTrack, saveRec, saveTrack, saved, type Head } from '../data/rutas';
@@ -78,11 +79,13 @@ export function moving(now = Date.now()): number { if (!m) return 0; const h = r
 
 function drop() { rec.value = null; m = null; G = prev = null; way.value = null; shown = 0; run(); watch(); void clearRec(); }
 export function discard() { const h = rec.peek(), q = m, g = h?.guide; if (!h || !q) return () => {}; const l = { ...h, rest: h.rest ?? Date.now() }; drop(); return () => { if (rec.peek()) return; fresh(l); m!.restore(q.pts, q.mv, q.blind); m!.cut(); km = Math.floor(m!.d / 1000); rec.value = l; void setGuide(g); keep(); }; }
+/** A qué hora terminó de verdad: si hace rato que no avanza, fue cuando se detuvo y no cuando se acordó de cerrarla. */
+export function endOf(now = Date.now()): number { const e = rec.peek()?.rest ?? now, p = m?.pts || []; let i = p.length - 1; while (i > 0 && p[i].d - p[i - 1].d < 1) i--; return i > 0 && e - p[i].t > QUIET ? p[i].t + 6e4 : e; }
 /** Guarda la ruta como un entreno más y devuelve su id. */
 export async function finish(): Promise<string | null> {
-  const h = rec.peek(), q = m; if (!h || !q) return null; while (asking) await new Promise(ok => setTimeout(ok, 60)); const pts = q.pts, few = thin(pts, 25), [, via] = await Promise.all([relief(true), pts.length > 1 ? names(few.length > 900 ? few.filter((_, i) => i % 3 === 0) : few) : { peaks: [], place: null, ok: false }]), rel = pts.length > 1 && pts.filter(p => p.h != null).length > pts.length * 0.9; if (!rel) pts.forEach((p, i) => { p.h = alt[i]; });
+  const h = rec.peek(), q = m, stop = endOf(); if (!h || !q) return null; while (asking) await new Promise(ok => setTimeout(ok, 60)); const pts = q.pts, few = thin(pts, 25), [, via] = await Promise.all([relief(true), pts.length > 1 ? names(few.length > 900 ? few.filter((_, i) => i % 3 === 0) : few) : { peaks: [], place: null, ok: false }]), rel = pts.length > 1 && pts.filter(p => p.h != null).length > pts.length * 0.9; if (!rel) pts.forEach((p, i) => { p.h = alt[i]; });
   const r = rel ? summary(pts, h.sport, q.mv) : (() => { const o = summary(pts.map(({ h: _h, ...p }) => p as Pt), h.sport, q.mv), g = pts.filter(p => p.h != null), c = g.length > 20 ? climb(smooth(g, 110), 11) : null; return c ? { ...o, up: Math.round(c.up), dn: Math.round(c.dn), hi: Math.round(c.hi), lo: Math.round(c.lo) } : o; })();
-  const w: Workout = { id: h.id, name: title(h.sport, h.start, via.place, via.peaks.map(x => x.name)), start: h.start, end: Math.max(h.start + 6e4, h.rest ?? Date.now()), items: [{ ex: EX[h.sport], sets: [{ kind: 'normal', mins: Math.max(1, Math.round(q.mv / 6e4)), ...(r.m > 10 ? { km: Math.round(r.m / 10) / 100 } : {}) }] }], done: 1, route: { ...r, src: source().kind, ...(q.blind > 20 ? { blind: Math.round(q.blind) } : {}), ...(h.guide && h.guide !== 'volver' ? { guide: h.guide } : {}) } };
+  const w: Workout = { id: h.id, name: title(h.sport, h.start, via.place, via.peaks.map(x => x.name)), start: h.start, end: Math.max(h.start + 6e4, stop), items: [{ ex: EX[h.sport], sets: [{ kind: 'normal', mins: Math.max(1, Math.round(q.mv / 6e4)), ...(r.m > 10 ? { km: Math.round(r.m / 10) / 100 } : {}) }] }], done: 1, route: { ...r, src: source().kind, ...(q.blind > 20 ? { blind: Math.round(q.blind) } : {}), ...(h.guide && h.guide !== 'volver' ? { guide: h.guide } : {}) } };
   await saveTrack(h.id, { pts, ...(rel ? { rel: true } : {}), ...(via.peaks.length ? { via: tops(via.peaks) } : {}), ...(via.ok ? { named: true } : {}) }); saveWorkout(w); drop(); return w.id;
 }
 /** Cómo se guardan las cumbres: «nombre|altura». */

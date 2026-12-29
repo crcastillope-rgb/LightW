@@ -5,13 +5,13 @@ import { gradeOf, gradeText, gradeWhy, gradeWord } from '../core/grade';
 import { goalsOf } from '../core/goals';
 import { isWork, score, workSets } from '../core/stats';
 import type { Workout } from '../core/types';
-import { dayKey, cap, clone, duration, fmt0, fmtDate, fmtTime, plural, uid, clamp, HOUR } from '../core/util';
+import { dayKey, cap, clone, duration, fmt0, fmtDate, fmtTime, plural, uid } from '../core/util';
 import { bodyWeight, ex, index, nextOrder, profile, removeWorkout, routines, saveRoutine, saveWorkout, unit, volText, water, workouts } from '../data/store';
 import { applyToRoutine, differs, setText } from '../data/session';
 import { BodyMap } from '../ui/bodymap';
-import { Button, CountUp, Icon, IconButton, PageTop, Section, SheetTop, Stepper, Title, ask, cx, menu, nice, prompt, toast } from '../ui/kit';
+import { Button, CountUp, Icon, IconButton, PageTop, Section, Title, ask, cx, menu, nice, prompt, toast } from '../ui/kit';
 import { Keypad, pad } from '../ui/keypad';
-import { close, openPage, openSheet, useLayer } from '../ui/nav';
+import { close, openPage, useLayer } from '../ui/nav';
 import { Pic } from '../ui/pic';
 import { SetTable, type SetsApi } from '../ui/sets';
 import { openExercise, pickExercises } from './exercises';
@@ -25,6 +25,7 @@ import { photoFor } from './camera';
 import { DuoBlock } from './duo';
 import { composeCard, socialOn } from './community';
 import { GoalRow } from './goals';
+import { fixHours, oddTime } from './hora';
 import { WeekCard } from './liga';
 import { RouteSummary } from './ruta';
 import type { Trip } from './rutas';
@@ -40,10 +41,11 @@ function Summary({ id, fresh }: { id: string; fresh: boolean }) {
   const g = gradeOf(w, ix, ex, bodyWeight.value), prs = ix.prs.get(id) || [], goals = goalsOf(id, profile.value.goals, ix, ex, unit), vol = ix.volume.get(id) || 0, r = w.rid ? routines.value[w.rid] : null, diff = fresh && differs(w), v = <T extends number>(to: T, show: (n: number) => string, d = 0) => (fresh ? <CountUp to={to} show={show} delay={d} /> : <>{show(to)}</>);
   const saveAs = async () => { const n = await prompt('Guardar como rutina', nice(w.name), { label: 'Nombre de la rutina' }); if (!n?.trim()) return; const rid = 'r' + uid(); saveRoutine({ id: rid, name: n.trim(), days: [], order: nextOrder(), created: Date.now(), updated: Date.now(), items: clone(w.items).map(i => ({ ex: i.ex, ...(i.ss != null ? { ss: i.ss } : {}), sets: i.sets.map(s => { delete s.rir; return s; }) })) }); saveWorkout({ ...w, rid }); toast('Rutina creada'); };
   const more = async () => { const o = await menu(nice(w.name), [{ value: 'edit', label: 'Corregir series y ejercicios', icon: 'edit' }, { value: 'time', label: 'Cambiar hora y duración', icon: 'timer' }, { value: 'again', label: 'Repetir este entreno', icon: 'repeat' }, !r && { value: 'save', label: 'Guardar como rutina', icon: 'plus' }, { value: 'photo', label: w.photo ? 'Cambiar la foto' : 'Agregar una foto', icon: 'camera' }, { value: 'del', label: 'Borrar entreno', icon: 'trash', bad: true }]);
-    if (o === 'edit') openEdit(id); else if (o === 'time') editTime(id); else if (o === 'again') startItems(w.name, w.items, w.rid); else if (o === 'save') saveAs(); else if (o === 'photo') void photoFor(id); else if (o === 'del') { const undo = removeWorkout(id); close(layer!); toast('Entreno borrado', 'Deshacer', undo); } };
+    if (o === 'edit') openEdit(id); else if (o === 'time') void fixHours(id); else if (o === 'again') startItems(w.name, w.items, w.rid); else if (o === 'save') saveAs(); else if (o === 'photo') void photoFor(id); else if (o === 'del') { const undo = removeWorkout(id); close(layer!); toast('Entreno borrado', 'Deshacer', undo); } };
   return <><PageTop icon={fresh ? 'x' : 'back'} right={<><IconButton icon="share" label="Compartir" onClick={() => openShare(id)} /><IconButton icon="dots" label="Más opciones" onClick={more} /></>} /><div class="body sm">
     <div class="sm-p"><div class="sm-t"><Title t={nice(w.name)} w={318} max={34} min={22} lines={2} /><p>{cap(fmtDate(w.start, { weekday: 'long', day: 'numeric', month: 'long' }))}, {fmtTime(w.start)} a {fmtTime(w.end)}</p></div><div class={cx('nota', fresh && 'in')}><b>{v(g.q, n => gradeText(n), 250)}</b><span>{gradeWord(g.q)}</span></div><BodyMap class="sm-m" sig={map.sig} paint={map.paint} label="Músculos trabajados" /></div>
     <dl class="nums"><div><dt>Duración</dt><dd>{duration(w.end - w.start)}</dd></div><div><dt>Volumen</dt><dd>{v(vol, volText, 350)}</dd></div><div><dt>Series</dt><dd>{v(workSets(w), fmt0, 450)}</dd></div></dl><p class="why">Tu nota: {gradeWhy(g)}.</p>
+    {oddTime(w) && <div class="tip"><p><b>Este entreno quedó en {duration(w.end - w.start)}.</b> Parece que se te olvidó terminarlo.</p><Button kind="paper" onClick={() => void fixHours(id)}>Corregir la hora</Button></div>}
     <DuoBlock w={w} fresh={fresh} />{fresh && <WeekCard fresh />}
     {goals.length > 0 && <Section title={goals.length === 1 ? 'Objetivo cumplido' : 'Objetivos cumplidos'}><div class="gls">{goals.map(s => <GoalRow s={s} key={s.g.id} onClick={() => openShare({ kind: 'objetivo', id: s.g.id })} />)}</div></Section>}
     {prs.length > 0 && <Section title={plural(prs.length, 'récord', 'récords')}><div class="prs">{prs.map((p, i) => { const [a, b] = prText(p); return <button type="button" class={cx('pr', fresh && 'in')} style={{ '--d': 500 + i * 110 + 'ms' }} onClick={() => openExercise(p.ex)}><Icon n="trophy" s={21} /><span><b>{ex(p.ex).name}</b><small>{b}</small></span><em>{a}</em></button>; })}</div></Section>}
@@ -54,10 +56,6 @@ function Summary({ id, fresh }: { id: string; fresh: boolean }) {
 }
 /** Foto del entreno, guardada en este teléfono. */
 function Shot({ id, wid }: { id: string; wid: string }) { const u = usePhoto(id); if (!u) return null; const go = async () => { const v = await menu('Foto del entreno', [{ value: 'share', label: 'Compartir con esta foto', icon: 'share' }, { value: 'new', label: 'Cambiarla', icon: 'camera' }, { value: 'del', label: 'Quitarla', icon: 'trash', bad: true }], 'Se guarda solo en este teléfono.'); if (v === 'share') openShare(wid); else if (v === 'new') void photoFor(wid); else if (v === 'del') { const w = workouts.value[wid], { photo: _p, ...rest } = w; saveWorkout(rest); let undo = false; toast('Foto quitada', 'Deshacer', () => { undo = true; saveWorkout(w); }); setTimeout(() => { if (!undo) void dropPhoto(id); }, 7000); } }; return <button type="button" class="shot" onClick={go}><img src={u} alt="Foto de este entreno" /></button>; }
-function editTime(id: string) {
-  const B = () => { const w = workouts.value[id]; if (!w) return null; const p2 = (n: number) => String(n).padStart(2, '0'), d = new Date(w.start), val = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`, mins = Math.round((w.end - w.start) / 6e4); return <><SheetTop title="Hora y duración" text={`De ${fmtTime(w.start)} a ${fmtTime(w.end)}`} /><div class="menu"><label class="line"><span class="li-t"><b>Empezó</b></span><input class="dt" type="datetime-local" value={val} max={val.slice(0, 4) + '-12-31T23:59'} onChange={e => { const t = new Date(e.currentTarget.value).getTime(); if (Number.isFinite(t)) saveWorkout({ ...w, start: t, end: t + (w.end - w.start) }); }} /></label><div class="line"><span class="li-t"><b>Duró</b><small>{duration(w.end - w.start)}</small></span><Stepper label="Duración en minutos" value={mins} step={5} min={5} max={600} show={v => `${v} min`} onChange={v => saveWorkout({ ...w, end: w.start + clamp(v, 1, 600) * 6e4 })} /></div>{w.last && w.last > w.start && w.last - w.start < 6 * HOUR && <Button wide onClick={() => { saveWorkout({ ...w, end: w.last! + 6e4 }); toast('Hora corregida'); }}>Terminar con la última serie, {fmtTime(w.last)}</Button>}</div></>; };
-  openSheet(() => <B />, { label: 'Hora y duración' });
-}
 /** Corregir un entreno ya guardado. Los récords y gráficos se recalculan solos. */
 export function openEdit(id: string) {
   const patch = (f: (w: Workout) => void) => { const w = clone(workouts.value[id]); if (!w) return; f(w); saveWorkout(w); }, api: SetsApi = { ns: 'ed', mode: 'edit', skip: id, before: workouts.value[id]?.start, item: i => workouts.value[id]?.items[i], set: (i, j, f, v) => patch(w => { const s = w.items[i].sets[j]; if (v == null) delete s[f]; else s[f] = v; }), kind: (i, j, k) => patch(w => { w.items[i].sets[j].kind = k; }), remove: (i, j) => { const old = workouts.value[id]; patch(w => { w.items[i].sets.splice(j, 1); if (!w.items[i].sets.length) w.items.splice(i, 1); }); toast('Serie borrada', 'Deshacer', () => saveWorkout(old)); } };

@@ -1,16 +1,18 @@
 /** Hoy: qué toca, qué intentar y cómo va la semana. */
+import { useComputed } from '@preact/signals';
 import { useMemo } from 'preact/hooks';
 import { advise } from '../core/coach';
 import { ZONES, type Exercise } from '../core/exercises';
 import { gradeOf, gradeText, gradeWord } from '../core/grade';
 import { between, isWork, muscleSets } from '../core/stats';
 import type { Routine } from '../core/types';
-import { addDays, ago, cap, DAY, DAYS, DAYS3, dayKey, duration, HOUR, joinY, MONTHS, norm, plural, startOfWeek, weekday } from '../core/util';
+import { addDays, ago, cap, DAY, DAYS, DAYS3, dayKey, duration, joinY, MONTHS, norm, plural, startOfWeek, weekday } from '../core/util';
 import { bodyWeight, ex, index, isSoft, live, place, prefs, profile, routineList, unit, water, workouts } from '../data/store';
+import { stale } from '../data/session';
 import { kmText } from '../ruta/texto';
 import { BodyMap, heat } from '../ui/bodymap';
 import { updateReady, applyUpdate } from '../ui/device';
-import { Button, Icon, IconButton, Section, Title, cx, menu, nice, today } from '../ui/kit';
+import { Button, Icon, IconButton, Section, Title, cx, menu, nice, now as clockNow, today } from '../ui/kit';
 import { buzz } from '../ui/motion';
 import { openSheet } from '../ui/nav';
 import { Pic } from '../ui/pic';
@@ -20,7 +22,7 @@ import { openExercise } from './exercises';
 import { FoodCard } from './food';
 import { GoalsSection } from './goals';
 import { WeekCard } from './liga';
-import { openLogger, startEmpty, startRoutine } from './logger';
+import { end, openLogger, startEmpty, startRoutine } from './logger';
 import { daysText, estimate, openCoverage, openPrograms, openRoutine, routineZones, editRoutine } from './routines';
 import { canMeasure, openRoutes, RoutesCard, TripRow, type Trip } from './rutas';
 import { doBackup, openSettings, restoreFile, startImport } from './settings';
@@ -49,7 +51,7 @@ function Poster({ r, more }: { r: Routine; more: boolean }) {
   // los músculos se nombran solo si el título no los dice ya
   const e = starOf(r), t = norm(r.name), z = routineZones(r), says = z.every(q => t.includes(norm(q).slice(0, 5))); return <div class="poster" data-card><button type="button" class="po-b" aria-label={`Ver la rutina ${nice(r.name)}`} onClick={q => openRoutine(r.id, q.currentTarget)}><Title as="h2" t={nice(r.name)} w={172} max={38} />{!says && <p>{cap(joinY(z))}</p>}<p>{plural(r.items.length, 'ejercicio', 'ejercicios')}, {duration(estimate(r))}</p></button>{e && <Pic e={e} full class="po-i" />}<div class="po-a"><Button kind="main" big icon="play" onClick={q => startRoutine(r.id, q.currentTarget.closest('.poster'))}>Empezar</Button>{more && <Button big onClick={chooseRoutine}>Otra</Button>}</div></div>;
 }
-const LiveCard = () => { const l = live.value!, e = l.items[l.cur || 0] ? ex(l.items[l.cur || 0].ex) : null, old = Date.now() - (l.last || l.start) > 45 * 6e4 && Date.now() - l.start > 3 * HOUR; return <div class="poster" data-card><div class="po-b"><Title as="h2" t={old ? '¿Olvidaste terminar?' : nice(l.name)} w={172} max={38} /><p>{old ? `«${nice(l.name)}» sigue abierto desde ${ago(l.start) === 'hoy' ? 'hoy' : ago(l.start)}.` : 'Tu entreno está en curso'}</p></div>{e && <Pic e={e} full class="po-i" />}<div class="po-a"><Button kind="main" big icon="play" onClick={q => openLogger(q.currentTarget.closest('.poster'))}>{old ? 'Abrir y terminar' : 'Seguir'}</Button></div></div>; };
+const LiveCard = () => { const l = live.value!, e = l.items[l.cur || 0] ? ex(l.items[l.cur || 0].ex) : null, old = useComputed(() => !!live.value && stale(live.value, clockNow.value)).value; return <div class="poster" data-card><div class="po-b"><Title as="h2" t={old ? '¿Olvidaste terminar?' : nice(l.name)} w={172} max={38} /><p>{old ? `«${nice(l.name)}» sigue abierto desde ${ago(l.start) === 'hoy' ? 'hoy' : ago(l.start)}.` : 'Tu entreno está en curso'}</p></div>{e && <Pic e={e} full class="po-i" />}<div class="po-a">{old && <Button kind="main" big icon="check" onClick={() => void end(true)}>Terminar</Button>}<Button kind={old ? 'soft' : 'main'} big icon={old ? undefined : 'play'} onClick={q => openLogger(q.currentTarget.closest('.poster'))}>{old ? 'Abrir' : 'Seguir'}</Button></div></div>; };
 function DoneCard({ id }: { id: string }) {
   const w = workouts.value[id], g = gradeOf(w, index.value, ex, bodyWeight.value), n = index.value.prs.get(id)?.length || 0; return <div class="poster dn" data-card><button type="button" class="po-b" onClick={q => openSummary(id, false, q.currentTarget)}><h2>Listo por hoy</h2><p>{nice(w.name)}</p><p>{duration(w.end - w.start)}</p>{n > 0 && <p class="gold"><Icon n="trophy" s={18} /> {plural(n, 'récord', 'récords')}</p>}</button><div class="po-n">{w.route ? <><b>{kmText(w.route.m, 1)}</b><span>kilómetros</span></> : <><b>{gradeText(g.q)}</b><span>{gradeWord(g.q)}</span></>}</div><div class="po-a"><Button kind="paper" big onClick={q => openSummary(id, false, q.currentTarget)}>Ver resumen</Button><Button big onClick={chooseRoutine}>Entrenar más</Button></div></div>;
 }

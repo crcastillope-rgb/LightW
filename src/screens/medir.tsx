@@ -7,7 +7,7 @@ import { patchProfile, profile } from '../data/store';
 import { bearing, paceNow, SPORTS, type Sport } from '../ruta/calc';
 import { covered, loadZones, zones } from '../ruta/datos';
 import { hasGps, permission, source } from '../ruta/gps';
-import { altitude, beat, begin, changeGuide, climbed, daylight, discard, elapsed, finish, gps, guideLine, here, look, meter, moving, pause, rec, resume, retry, setVoice, wantVoice, way } from '../ruta/rec';
+import { altitude, beat, begin, changeGuide, climbed, daylight, discard, elapsed, endOf, finish, gps, guideLine, here, look, meter, moving, pause, rec, resume, retry, setVoice, wantVoice, way } from '../ruta/rec';
 import { clock, far, ICON, kmText, NAMES, paceText } from '../ruta/texto';
 import { say } from '../ruta/voz';
 import { dozy, inClaude, shareText } from '../ui/device';
@@ -40,7 +40,7 @@ function Measure({ first, plan }: { first?: Sport; plan?: string }) {
   useEffect(() => { if (!h) return; let on = true; void (navigator as any).getBattery?.().then((b: any) => { const f = () => { if (on && b.level <= 0.15 && !b.charging) toast(`Queda ${Math.round(b.level * 100)} % de batería. La ruta se va guardando: no pierdes lo hecho`); }; f(); b.addEventListener('levelchange', f); }); return () => { on = false; }; }, [!!h]);
   const start = async () => { buzz('ok'); patchRoute({ last: sport }); await begin(sport, { guide: gid, voice: wantVoice(sport) }); seen.current.n = -1; api.current?.track(mode, 16); setFree(false); }, center = () => { buzz('tap'); const next = free || !api.current ? mode : mode === 'norte' ? 'rumbo' : 'norte'; setMode(next); setFree(false); api.current?.track(next, free ? undefined : 16); if (!free) toast(next === 'rumbo' ? 'El mapa gira hacia donde vas' : 'El norte queda arriba'); }, tilt = () => { buzz('tap'); const v = !deep; setDeep(v); patchRoute({ flat: v ? undefined : true }); api.current?.to3d(v); };
   const end = async () => {
-    const m = meter(), q = rec.peek(); if (!m || !q) return; const short = m.d < 60, v = await ask(short ? 'Casi no avanzaste' : '¿Guardar la ruta?', short ? `Llevas ${fmt0(m.d)} m.` : `${kmText(m.d)} km en ${duration(moving())}. Queda en tu historial, solo en este teléfono.`, [{ value: 'ok', label: 'Guardar', main: !short }, { value: 'go', label: 'Seguir midiendo' }, { value: 'no', label: 'Borrar', bad: true }]);
+    const m = meter(), q = rec.peek(); if (!m || !q) return; const short = m.d < 60, v = await ask(short ? 'Casi no avanzaste' : '¿Guardar la ruta?', short ? `Llevas ${fmt0(m.d)} m.` : `${kmText(m.d)} km en ${duration(moving())}. Queda en tu historial, solo en este teléfono.${(q.rest ?? Date.now()) - endOf() > 6e4 ? ` Se guarda hasta las ${fmtTime(endOf())}, la última vez que avanzaste.` : ''}`, [{ value: 'ok', label: 'Guardar', main: !short }, { value: 'go', label: 'Seguir midiendo' }, { value: 'no', label: 'Borrar', bad: true }]);
     if (v === 'go') { resume(); return; } if (v === 'no') { const undo = discard(); close(layer!); toast('Ruta borrada', 'Deshacer', () => { undo(); openMeasure(); }); return; } if (v !== 'ok') return; setBusy(true); const id = await finish(); setBusy(false); if (!id) return; vibrate([20, 60, 40]); close(layer!); setTimeout(() => openSummary(id, true), 260);
   };
   const leave = () => { if (rec.peek() && !rec.peek()!.rest && !source().always) toast('Sigue midiendo mientras la app esté a la vista'); close(layer!); };

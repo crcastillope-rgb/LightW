@@ -6,7 +6,7 @@ Mi registro de gimnasio. Se usa como app en el teléfono, funciona sin internet 
 
 ## Qué hace
 - **Hoy:** qué toca, qué peso intentar en cada ejercicio y cómo va la semana.
-- **Entrenar:** un botón grande marca la serie que sigue; teclado propio con discos por lado, descanso con aviso, superseries, calentamiento y cronómetro para lo que se aguanta.
+- **Entrenar:** un botón grande marca la serie que sigue; teclado propio con discos por lado, descanso con aviso, superseries, calentamiento y cronómetro para lo que se aguanta. Al terminar revisa que la hora calce, por si lo dejaste abierto.
 - **Descansar:** cinco juegos (Corre, Trampolín, Penales, Quemadas y Pega) que duran lo mismo que tu descanso y te devuelven a tu serie a tiempo.
 - **Rutas:** mide trekking, senderismo y carreras con el GPS, en un mapa 3D. Modo bolsillo, mapas para usar sin señal, seguir una ruta con aviso si te sales, perfil de altura, parciales, marcas y archivos GPX. Tus rutas quedan en el teléfono.
 - **Agua:** un botón para sumar cada vaso, tu meta del día, avisos y unos sorbos entre series, con una guía de lo que se sabe y sus fuentes.

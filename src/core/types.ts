@@ -17,14 +17,14 @@ export type GameId = (typeof GAME_IDS)[number];
 export type AnyGame = GameId | 'ritmo';
 /** Un descanso hecho dentro de la app: segundos que pasaron entre el aviso y volver, y qué se jugó. */
 export interface RestLog { late: number; g?: AnyGame; pts?: number; reto?: boolean }
-export interface Workout { id: string; name: string; rid?: string; start: number; end: number; /** hora de la última serie */ last?: number; note?: string; items: WorkoutItem[]; /** series hechas ÷ series planificadas */ done?: number; rests?: RestLog[]; /** foto guardada en el teléfono */ photo?: string; /** fotos de antes y después: cómo llegaste y cómo saliste */ pre?: string; post?: string; /** si fue una ruta con ubicación: resumen y trazo en chico. La ruta completa vive aparte, en el teléfono */ route?: Route }
+export interface Workout { id: string; name: string; rid?: string; start: number; end: number; /** hora de la última serie */ last?: number; note?: string; items: WorkoutItem[]; /** series hechas ÷ series planificadas */ done?: number; rests?: RestLog[]; /** foto guardada en el teléfono */ photo?: string; /** fotos de antes y después: cómo llegaste y cómo saliste */ pre?: string; post?: string; /** si fue una ruta con ubicación: resumen y trazo en chico. La ruta completa vive aparte, en el teléfono */ route?: Route; /** la persona ya revisó la hora: no se vuelve a preguntar */ sure?: boolean }
 
 export interface RoutineItem { ex: string; /** segundos; vacío = el de Ajustes */ rest?: number; /** rango de repeticiones, ej. «8–12» */ range?: string; note?: string; ss?: number; sets: SetData[] }
 export interface Routine { id: string; name: string; folder?: string; /** 1 = lunes … 7 = domingo */ days: number[]; order: number; note?: string; created: number; updated: number; items: RoutineItem[] }
 
 export interface LiveSet extends SetData { ok?: boolean; at?: number; /** lo planificado, para comparar */ plan?: SetData }
 export interface LiveItem { ex: string; rest?: number; range?: string; note?: string; ss?: number; sets: LiveSet[] }
-export interface Live { id: string; name: string; rid?: string; start: number; updated: number; note?: string; items: LiveItem[]; last?: number; /** descanso en curso */ rest?: { end: number; total: number; i: number; j: number } | null; cur?: number; rests?: RestLog[]; photo?: string; pre?: string; /** hoy no quiso la foto de llegada */ noPre?: boolean }
+export interface Live { id: string; name: string; rid?: string; start: number; updated: number; note?: string; items: LiveItem[]; last?: number; /** descanso en curso */ rest?: { end: number; total: number; i: number; j: number } | null; cur?: number; rests?: RestLog[]; photo?: string; pre?: string; /** hoy no quiso la foto de llegada */ noPre?: boolean; /** cuándo dijo que seguía entrenando, al preguntarle si ya había terminado */ still?: number }
 
 export interface CustomExercise { id: string; name: string; group: string; metric: Metric; gear?: string; muscles: string[]; like?: string; note?: string; /** la persona no quiso juntarlo con el de la biblioteca que se llama igual */ apart?: boolean }
 export interface BodyEntry { d: string; kg?: number; fat?: number; muscle?: number; waist?: number; chest?: number; arm?: number; thigh?: number; hip?: number }
