@@ -47,10 +47,11 @@ export class Stage {
   light(c: string, i: number, x: number, y: number, z: number) { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); this.scene.add(l, l.target); return l; }
   private ratio() { return Math.max(1, this.dpr * [1, 0.78, 0.6, 0.6, 0.5][this.level]); }
   size() { if (this.next) { this.R.setPixelRatio(this.next); this.next = 0; } const c = this.canvas, w = c.clientWidth, h = c.clientHeight, p = this.R.getPixelRatio(); if (!w || !h || (c.width === Math.floor(w * p) && c.height === Math.floor(h * p))) return; this.R.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
-  /** Sacudida de cámara; con «reducir movimiento» activado en el teléfono, no se mueve. */
-  bump(k: number) { if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.shake = Math.min(1, Math.max(this.shake, k)); }
+  /** «Menos movimiento», del teléfono o de Ajustes (ui/motion): sin sacudidas ni cámara ladeada. */ private still() { return document.documentElement.classList.contains('calm'); }
+  /** Sacudida de cámara. */
+  bump(k: number) { if (!this.still()) this.shake = Math.min(1, Math.max(this.shake, k)); }
   render(t: number, dt: number) {
-    this.size(); this.shake *= Math.exp(-dt * 7); const s = this.shake * this.shake * 26, c = this.cam; c.position.copy(this.base).add(V.set(Math.sin(t * 71) * s, Math.sin(t * 83 + 1) * s, Math.sin(t * 97 + 2) * s)); c.up.set(0, 1, 0); c.lookAt(this.look); if (this.roll) c.rotateZ(this.roll); const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (this.lift > 0.001) c.setViewOffset(w, h, 0, h * this.lift, w, h); else if (c.view?.enabled) c.clearViewOffset(); this.R.render(this.scene, c);
+    this.size(); this.shake *= Math.exp(-dt * 7); const s = this.shake * this.shake * 26, c = this.cam; c.position.copy(this.base).add(V.set(Math.sin(t * 71) * s, Math.sin(t * 83 + 1) * s, Math.sin(t * 97 + 2) * s)); c.up.set(0, 1, 0); c.lookAt(this.look); if (this.roll && !this.still()) c.rotateZ(this.roll); const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (this.lift > 0.001) c.setViewOffset(w, h, 0, h * this.lift, w, h); else if (c.view?.enabled) c.clearViewOffset(); this.R.render(this.scene, c);
   }
   /** Si el teléfono no alcanza a dibujar fluido, baja la resolución y después las sombras. Cambiar el tamaño borra el lienzo: por eso se hace en `size`, justo antes de dibujar el cuadro que sigue. */
   pace(dt: number) { this.ms += (Math.min(80, dt * 1000) - this.ms) * 0.05; if (++this.n < 70 || this.ms < 21 || this.level > 3) return; this.n = 0; keepLevel(++this.level); if (this.level === 3) this.key.castShadow = false; else this.next = this.ratio(); }

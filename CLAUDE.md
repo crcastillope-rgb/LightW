@@ -16,7 +16,7 @@ App publicada: https://crcastillope-rgb.github.io/LightW/ (GitHub Pages publica 
 1. `npm install` la primera vez.
 2. Cambia `src/` (o `web/`). `npm run check` revisa los tipos.
 3. Si el cambio se nota en la app, sube `version` en `package.json` (2.0.0 → 2.0.1 si es un arreglo, 2.1.0 si es algo nuevo). El caché del teléfono lleva ese número: sin subirlo, el teléfono no se entera.
-4. `npm run build` y `npm test` (unos 25 minutos). Las pruebas usan datos inventados, celulares simulados y una base de datos que vive solo en la prueba.
+4. `npm run build` y `npm test` (unos 35 minutos). Las pruebas usan datos inventados, celulares simulados y una base de datos que vive solo en la prueba.
 5. Si tocaste cómo se guardan los datos o el service worker, corre también las dos pruebas de actualización, que `npm test` se salta: `OLD=carpeta-1.5 PUB=carpeta-publicada node --test tests/pwa.test.mjs`. Las versiones anteriores se sacan del historial con `git archive`.
 6. Si tocaste el 3D o un ejercicio, sigue `src/engine/CLAUDE.md`. Si tocaste un juego, sigue `src/arena/CLAUDE.md`.
 7. Commit en español que diga qué cambió para el usuario, con los archivos generados incluidos. Los cambios grandes van en una rama con pull request.
@@ -64,7 +64,16 @@ Si algo nuevo necesita una regla, súmala aquí en su tema. Este archivo no llev
 - Textos: frases normales, sin mayúsculas sostenidas, sin puntos medios entre datos, sin flechas en los botones. Los errores dicen qué pasó y qué hacer.
 - Pensado para una mano en 360 a 430 px de ancho, y sin romperse en 320. Lo importante queda abajo, al alcance del pulgar. `tests/medidas.test.mjs` recorre 39 pantallas en tres teléfonos y falla si algo queda cortado, encimado, fuera de la escala o difícil de tocar.
 - El maniquí no tiene cara.
+- **Tocar y que pase algo.** Todo lo que parece un botón responde al momento: si va a demorar, dice qué está haciendo, y si no hay nada que hacer, no se muestra. `medidas.test.mjs` falla si algo que se ve no se puede tocar. Abrir una página que ya está abierta más abajo vuelve a ella.
 - Los colores y medidas están en `:root`, en `src/base.css`. `src/styles.css` solo junta las hojas.
+
+## Accesibilidad
+- Las opciones viven en `profile.access` (solo lo que cambió) y se aplican desde `ui/acceso.ts`. La página es `screens/acceso.tsx`.
+- **Tamaño** cambia `--zoom`, que multiplica a `--u`: crecen letra, botones y recuadros juntos. Por eso las medidas van en puntos y no en px. Con «Muy grande» quedan 312 puntos a lo ancho: si una pantalla nueva no cabe ahí, arréglala en ella. `tests/acceso.test.mjs` recorre las 39.
+- **Más contraste** cambia los colores de `:root` en `.hc`. Usa siempre las variables: un color escrito a mano no cambia.
+- **Nada parpadea** más de tres veces por segundo, ni con «Menos movimiento», que deja las animaciones sin fin en una sola vuelta.
+- Lo que queda tapado por otra página u hoja lleva `inert`, y todo botón sin texto lleva `aria-label`.
+- Lo que cuesta en un juego (deslizar, dibujar, mantener apretado) tiene su botón en `games/botones.tsx`, que usa `key` de cada juego.
 
 ## Juegos, puntos y skins
 - **Motivar sin castigar** (`core/motiva.ts`). Los puntos salen de la meta propia y pasarse no suma; faltar no quita nada; los premios se eligen entre tres a la vista, sin sorteos; nada se compra. Todo se calcula desde los entrenos guardados: no guardes contadores aparte. No premies entrenar de más, comer menos ni bajar de peso.

@@ -22,7 +22,7 @@ const push = () => { try { history.pushState(st(), ''); } catch { /* sin histori
 
 export interface OpenOptions { from?: Element | null; key?: string; onClose?: () => void; cls?: string; label?: string; drag?: boolean }
 function open(kind: Kind, body: () => ComponentChildren, o: OpenOptions = {}) {
-  if (o.key && layers.peek().some(l => l.key === o.key && !l.closing.value)) return; const l: Layer = { id: seq++, kind, key: o.key, body, origin: kind === 'page' ? originOf(o.from) : null, closing: signal(false), onClose: o.onClose, cls: o.cls, label: o.label, drag: o.drag !== false }; layers.value = [...layers.peek(), l]; push(); return l;
+  /* si ya está abierta más abajo, se vuelve a ella: antes el toque no hacía nada */ if (o.key) { const a = alive(), i = a.findIndex(l => l.key === o.key); if (i >= 0) { back(a.length - 1 - i); return; } } const l: Layer = { id: seq++, kind, key: o.key, body, origin: kind === 'page' ? originOf(o.from) : null, closing: signal(false), onClose: o.onClose, cls: o.cls, label: o.label, drag: o.drag !== false }; layers.value = [...layers.peek(), l]; push(); return l;
 }
 export const openPage = (body: () => ComponentChildren, o?: OpenOptions) => open('page', body, o);
 export const openSheet = (body: () => ComponentChildren, o?: OpenOptions) => { buzz('tap'); return open('sheet', body, o); };
@@ -59,6 +59,8 @@ const Ctx = createContext<Layer | null>(null);
 export const useLayer = () => useContext(Ctx);
 export function Layers() { return <>{layers.value.filter(l => l.kind !== 'ghost').map(l => <Ctx.Provider value={l} key={l.id}>{l.kind === 'page' ? <Page l={l} /> : <Sheet l={l} />}</Ctx.Provider>)}</>; }
 
+/** ¿Hay otra página u hoja encima? Lo de abajo queda fuera del alcance del lector de pantalla y del teclado, igual que del dedo. */
+const covered = (l: Layer) => { const a = layers.value; return a.slice(a.indexOf(l) + 1).some(x => x.kind !== 'ghost' && !x.closing.value); };
 function useFocus(r: { current: HTMLElement | null }) { useEffect(() => { const p = document.activeElement as HTMLElement | null; r.current?.focus({ preventScroll: true }); return () => { if (p?.isConnected) p.focus({ preventScroll: true }); }; }, []); }
 
 function Page({ l }: { l: Layer }) {
@@ -73,7 +75,7 @@ function Page({ l }: { l: Layer }) {
       end = (e: TouchEvent) => { if (!on) return; on = may = false; const v = dy / Math.max(1, e.timeStamp - t0); if (dy > 130 || (v > 0.7 && dy > 40)) { buzz('tap'); close(l); return; } const a = play(el, { transform: [el.style.transform, 'none'] }, S.snap); el.style.transform = el.style.borderRadius = ''; l.from = undefined; a?.finished.then(() => { a.cancel(); el.classList.remove('moving'); }); };
     s.addEventListener('touchstart', start, { passive: true }); s.addEventListener('touchmove', move, { passive: false }); s.addEventListener('touchend', end); s.addEventListener('touchcancel', end); return () => { s.removeEventListener('touchstart', start); s.removeEventListener('touchmove', move); s.removeEventListener('touchend', end); s.removeEventListener('touchcancel', end); };
   }, []);
-  const mine = layers.value, over = mine.slice(mine.indexOf(l) + 1).some(x => x.kind === 'page' && !x.closing.value); return <section ref={r} class={'page ' + (l.cls || '') + (over ? ' under' : '')} role="dialog" aria-modal="true" aria-label={l.label} tabIndex={-1}><div class="page-in" ref={sc} data-scroll>{l.body()}</div></section>;
+  const mine = layers.value, over = mine.slice(mine.indexOf(l) + 1).some(x => x.kind === 'page' && !x.closing.value); return <section ref={r} class={'page ' + (l.cls || '') + (over ? ' under' : '')} role="dialog" aria-modal="true" aria-label={l.label} tabIndex={-1} inert={covered(l)}><div class="page-in" ref={sc} data-scroll>{l.body()}</div></section>;
 }
 
 function Sheet({ l }: { l: Layer }) {
@@ -87,6 +89,6 @@ function Sheet({ l }: { l: Layer }) {
       end = () => { if (!on) return; on = may = false; if (y.current > el.offsetHeight * 0.35 || v > 0.55) { close(l); return; } const a = play(el, { transform: [el.style.transform, 'none'] }, S.snap); el.style.transform = ''; veil.current!.style.opacity = ''; y.current = 0; a?.finished.then(() => a.cancel()); };
     el.addEventListener('touchstart', start, { passive: true }); el.addEventListener('touchmove', move, { passive: false }); el.addEventListener('touchend', end); el.addEventListener('touchcancel', end); return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); };
   }, []);
-  return <div class={'sheet-w ' + (l.cls || '')}><div class="veil" ref={veil} onClick={() => close(l)} /><div class="sheet" ref={r} role="dialog" aria-modal="true" aria-label={l.label} tabIndex={-1}><i class="grip" />{l.body()}</div></div>;
+  return <div class={'sheet-w ' + (l.cls || '')} inert={covered(l)}><div class="veil" ref={veil} onClick={() => close(l)} /><div class="sheet" ref={r} role="dialog" aria-modal="true" aria-label={l.label} tabIndex={-1}><i class="grip" />{l.body()}</div></div>;
 }
 export { calm };

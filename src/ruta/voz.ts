@@ -10,3 +10,5 @@ export const quiet = () => { try { speechSynthesis.cancel(); } catch { /* sin vo
 const n = (x: number, one: string, many: string) => `${x === 1 ? one : `${x} ${many}`}`;
 /** 340 → «5 minutos 40» */
 export function sayTime(s: number): string { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), q = s % 60; return [h ? n(h, 'una hora', 'horas') : '', m ? n(m, 'un minuto', 'minutos') : '', !h && q ? (m ? String(q) : n(q, 'un segundo', 'segundos')) : ''].filter(Boolean).join(h ? ' y ' : ' ') || 'cero'; }
+/** «80 kg × 8» → «80 kilos, 8 repeticiones», para que la voz lo lea bien. */
+export const spoken = (t: string) => t.replace(/ kg\b/g, ' kilos').replace(/ lb\b/g, ' libras').replace(/ × (\d+)/g, (_, n) => `, ${n} ${n === '1' ? 'repetición' : 'repeticiones'}`).replace(/ reps\b/g, ' repeticiones').replace(/ s\b/g, ' segundos').replace(/ min\b/g, ' minutos').replace(/ km\b/g, ' kilómetros').replace(/^\+/, 'más ');

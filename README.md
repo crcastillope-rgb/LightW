@@ -22,6 +22,7 @@ Mi registro de gimnasio. Se usa como app en el teléfono, funciona sin internet 
 - **Cuello:** cinco ejercicios y una guía corta para partir con cuidado, con sus fuentes.
 - **Comunidad:** muro y perfiles con la gente que invites. Aparece cuando se conecta el servidor (`servidor/LEEME.md`).
 - **Ejercicios:** 154 con maniquí 3D que se mueve como corresponde, técnica, errores comunes y alternativas si la máquina está ocupada. También se buscan tocando el músculo. Si creaste uno que después llega a la app, se juntan sin perder el historial.
+- **Accesibilidad:** tres tamaños para todo, más contraste, avisos más largos, menos movimiento, la serie que viene dicha en voz alta, un destello al terminar el descanso y juegos más lentos o con botones.
 - Trabaja en kilos o en libras, en general o por ejercicio.
 - Trae el historial de Hevy o Strong, hace copias automáticas y arma imágenes para compartir.
 

@@ -42,3 +42,9 @@
 @media (max-width: 372px) { .jg-nx b { font-size: var(--t2); font-stretch: 88%; } }
 @media (max-height: 680px) { .jg-gm { min-height: 53.5u; padding: 6px 2px; } .jg-so { width: 41u; height: 41u; } .jg-m h1 { font-size: var(--t6); } .jg-m p { margin: 6px 0 9u; font-size: var(--t3); } .jg-t { font-size: var(--t8); } }
 .jg-vs { display: flex; align-items: center; gap: 11.5u; width: 100%; padding: 9u 12.5u; margin: 2px 0 4px; border-radius: 15u; background: #ffffff14; } .jg-vs:active { background: #ffffff24; } .jg-vs span { flex: 1; min-width: 0; display: grid; } .jg-vs b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .jg-vs small { color: #d9cdf0; }
+
+/* jugar con botones (Ajustes, Accesibilidad): ocupan el lugar de la tarjeta de abajo */
+.con-k .jg-nx { display: none; } .con-k .jg-am { bottom: calc(var(--sb) + 104u); }
+.ar-k { position: absolute; z-index: 2; inset: auto max(14u, calc((100vw - 427u) / 2)) calc(var(--sb) + 12.5u); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9u 7u; pointer-events: none; }
+.ar-k button { pointer-events: auto; display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 76u; border-radius: var(--r3); background: #1d1036f0; color: var(--paper); box-shadow: 0 5px 0 #0f0719, inset 0 0 0 2px #8f6bff80; transition: transform 70ms, box-shadow 70ms; touch-action: none; } .ar-k button:active { transform: translateY(5px); box-shadow: inset 0 0 0 2px var(--lila); } .ar-k b { font-size: var(--t1); font-weight: 720; font-stretch: 92%; line-height: 1; } .ar-k .lit { background: var(--coral); color: var(--ink); box-shadow: 0 5px 0 var(--coral-e); }
+.k-salta button { grid-column: span 2; } .k-quemada button:last-child { grid-area: 1 / 3 / 2 / 5; min-height: 58u; grid-auto-flow: column; justify-content: center; align-items: center; gap: 9u; } .k-quemada button:last-child b { font-size: var(--t3); } .k-quemada button:nth-child(-n + 4) { grid-row: 2; }

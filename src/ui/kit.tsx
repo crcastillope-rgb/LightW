@@ -4,6 +4,7 @@ import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { cap, dayKey, fmtKg } from '../core/util';
 import { Icon } from './icons';
+import { hold } from './acceso';
 import { buzz, calm, play, S } from './motion';
 import { close, openSheet, useLayer } from './nav';
 export { Icon };
@@ -21,8 +22,8 @@ export function SheetTop({ title, text, right }: { title: ComponentChildren; tex
 export const Section = ({ title, right, children, class: c }: { title?: ComponentChildren; right?: ComponentChildren; children: ComponentChildren; class?: string }) => <section class={cx('sec', c)}>{title && <header class="sec-h"><h2>{title}</h2>{right}</header>}{children}</section>;
 export const Empty = ({ title, text, children }: { title: string; text: string; children?: ComponentChildren }) => <div class="empty"><h3>{title}</h3><p>{text}</p>{children && <div class="row wrap">{children}</div>}</div>;
 
-export function Segments<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
-  const i = Math.max(0, options.findIndex(o => o[0] === value)); return <div class="segs" role="tablist" aria-label={label} style={{ '--n': options.length, '--i': i }}><i />{options.map(([v, t]) => <button type="button" role="tab" aria-selected={v === value} onClick={() => { if (v !== value) { buzz('tap'); onChange(v); } }}>{t}</button>)}</div>;
+export function Segments<T extends string>({ value, options, onChange, label }: { value: T; /** valor, texto y, si el texto no alcanza a decirlo, cómo se lee */ options: [T, string, string?][]; onChange: (v: T) => void; label: string }) {
+  const i = Math.max(0, options.findIndex(o => o[0] === value)); return <div class="segs" role="tablist" aria-label={label} style={{ '--n': options.length, '--i': i }}><i />{options.map(([v, t, say]) => <button type="button" role="tab" aria-label={say} aria-selected={v === value} onClick={() => { if (v !== value) { buzz('tap'); onChange(v); } }}>{t}</button>)}</div>;
 }
 /** Lo que va bajo unos `Segments`: al cambiar de parte, lo nuevo entra desde el lado del botón que se tocó, igual que las pestañas. */
 export function Slide({ i, children }: { i: number; children: ComponentChildren }) {
@@ -42,7 +43,7 @@ export function TextField({ value, onInput, label, placeholder, area, max = 200,
 // ---- avisos ----
 interface Toast { id: number; text: string; act?: string; fn?: () => void; gold?: boolean }
 const toastS = signal<Toast | null>(null); let tt = 0, ti = 0;
-export function toast(text: string, act?: string, fn?: () => void, gold?: boolean) { clearTimeout(tt); toastS.value = { id: ++ti, text, act, fn, gold }; tt = window.setTimeout(() => (toastS.value = null), act ? 6000 : 2800); }
+export function toast(text: string, act?: string, fn?: () => void, gold?: boolean) { clearTimeout(tt); toastS.value = { id: ++ti, text, act, fn, gold }; tt = window.setTimeout(() => (toastS.value = null), hold(act ? 6000 : 2800)); }
 /** ¿Hay un mensaje a la vista? Un recordatorio nunca reemplaza a uno que ofrece deshacer. */
 export const toastOn = () => !!toastS.peek();
 export const clearToast = () => { clearTimeout(tt); toastS.value = null; };
