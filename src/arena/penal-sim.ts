@@ -13,9 +13,9 @@ export class PenalSim {
   auto = true; left = Infinity; span = 60; level = 0; teach = false; best = 0; t = 0; score = 0; mult = 1; streak = 0; bestStreak = 0; goals = 0; shots = 0; saves = 0; discs_ = 0; corners = 0; over = false;
   /** aim = apuntar, run = carrera, fly = vuelo, end = se ve qué pasó */ phase: 'aim' | 'run' | 'fly' | 'end' = 'aim'; /** segundos en la fase */ s = 0; n = -1; mode: Mode = 'solo'; /** desde dónde patea */ x0 = 0; z0 = 0; shot: Shot | null = null; /** posición y velocidad de la pelota */ b = { x: 0, y: BALL, z: 0 }; v = { x: 0, y: 0, z: 0 }; end: End | null = null; discs: Disc[] = []; /** centro de la barrera */ wall: number | null = null; /** contacto con la red, para el dibujo */ net = 0;
   /** Arquero: dónde está parado, hacia dónde va, punto al que llegan las manos y avance de la estirada. */ gk = { on: false, z: 0, dir: 0, hz: 0, hy: 100, k: 0, w: 0, react: 0.3, early: false, amp: 26 };
-  private past: number[] = []; private hint: PenalEvents['hint'] = ''; private rec = false; private wait = 0; private taught = 0;
+  private past: number[] = []; private hint: PenalEvents['hint'] = ''; private rec = false; private wait = 0; private taught = 0; /** un tiro dibujado antes de que le toque */ private late: { q: Shot; t: number } | null = null;
   constructor(private on: <K extends keyof PenalEvents>(e: K, d: PenalEvents[K]) => void, private rnd: () => number = Math.random) {}
-  reset() { Object.assign(this, { t: 0, score: 0, mult: 1, streak: 0, bestStreak: 0, goals: 0, shots: 0, saves: 0, discs_: 0, corners: 0, over: false, n: -1, past: [], hint: '', rec: false, taught: 0, end: null, shot: null }); this.next(); }
+  reset() { Object.assign(this, { t: 0, score: 0, mult: 1, streak: 0, bestStreak: 0, goals: 0, shots: 0, saves: 0, discs_: 0, corners: 0, over: false, n: -1, past: [], hint: '', rec: false, taught: 0, end: null, shot: null, late: null }); this.next(); }
   private show(h: PenalEvents['hint']) { if (h !== this.hint) { this.hint = h; this.on('hint', h); } }
   private r(a: number, b: number) { return a + (b - a) * this.rnd(); }
   private next() {
@@ -24,10 +24,12 @@ export class PenalSim {
     const g = this.gk; g.on = m !== 'solo'; g.dir = 0; g.k = 0; g.z = m === 'lado' ? Math.sign(this.z0) * 60 : 0; g.hz = g.z; g.hy = 100; g.amp = m === 'inquieto' ? 150 : 22 + Math.min(30, hard * 5); g.react = Math.max(0.15, 0.3 - 0.016 * hard); g.early = false; g.w = this.rnd() * 6;
     this.wall = m === 'barrera' ? this.r(-120, 120) : null; const D = (z: number, y: number, v = 0): Disc => ({ z, y, hit: 0, v }); this.discs = m === 'solo' ? [D(this.rnd() < 0.5 ? -190 : 190, 130)] : m === 'discos' ? (this.rnd() < 0.5 ? [D(-268, 178), D(268, 178)] : [D(-276, 62), D(270, 170)]) : m === 'barrera' ? [D((this.wall! > 0 ? 1 : -1) * 240, 150)] : m === 'movil' ? [D(-200, this.r(120, 180), 210 + 14 * hard)] : m === 'lado' ? [D(-Math.sign(this.z0) * 250, 160)] : m === 'inquieto' ? [D((this.rnd() < 0.5 ? -1 : 1) * 262, 90)] : []; this.on('next', m);
   }
-  /** Patea hacia un punto del arco. Se ignora si no le toca. */
+  /** Patea hacia un punto del arco. Si todavía se ve cómo terminó el anterior, espera a que le toque; si la pelota va en el aire, se ignora. */
   shoot(q: Shot): boolean {
-    if (this.phase !== 'aim' || this.over || this.s < 0.05) return false; const p = cl((0.85 - q.T) / 0.43, 0, 1), e = 5 + 34 * p * p, k = this.auto ? 0.2 : 1; this.shot = { z: q.z + (this.rnd() + this.rnd() - 1) * e * k, y: Math.max(BALL, q.y + (this.rnd() + this.rnd() - 1) * e * 0.7 * k), bend: cl(q.bend, -330, 330), T: cl(q.T, 0.42, 0.85) }; this.phase = 'run'; this.s = 0; this.shots++; this.show(''); this.read(); return true;
+    if (this.over) return false; if (this.phase === 'end' || (this.phase === 'aim' && this.s < 0.05)) { if (!this.auto) this.late = { q, t: 0.9 }; this.skip(); return false; } if (this.phase !== 'aim') return false; this.late = null; const p = cl((0.85 - q.T) / 0.43, 0, 1), e = 5 + 34 * p * p, k = this.auto ? 0.2 : 1; this.shot = { z: q.z + (this.rnd() + this.rnd() - 1) * e * k, y: Math.max(BALL, q.y + (this.rnd() + this.rnd() - 1) * e * 0.7 * k), bend: cl(q.bend, -330, 330), T: cl(q.T, 0.42, 0.85) }; this.phase = 'run'; this.s = 0; this.shots++; this.show(''); this.read(); return true;
   }
+  /** No esperar más a que termine la celebración, si ya se vio qué pasó. */
+  skip() { if (this.phase === 'end' && this.s > 0.45 && !this.over && this.left > LAST) this.next(); }
   /** El arquero lee el tiro: a veces se la juega antes, al lado donde más le pateas, y la comba lo engaña. */
   private read() { const g = this.gk, S = this.shot!, L = this.past.slice(-4), lean = L.reduce((a, x) => a + x, 0), bet = Math.min(0.42, 0.14 + 0.03 * this.level + 0.012 * this.n) + (Math.abs(lean) >= 3 ? 0.25 : 0); if (g.on && this.rnd() < bet && this.mode !== 'inquieto') { g.early = true; g.dir = lean ? Math.sign(lean) * (this.rnd() < 0.78 ? 1 : -1) : this.rnd() < 0.5 ? -1 : 1; } if (Math.abs(S.z) > 60) this.past.push(Math.sign(S.z)); }
   /** Lugar de la pelota a los `t` segundos de vuelo, si nada la toca. */
@@ -35,6 +37,7 @@ export class PenalSim {
   step(dt: number) {
     this.t += dt; if (this.left !== Infinity) this.left -= dt; this.s += dt; const g = this.gk; for (const d of this.discs) { if (d.v && !d.hit && this.phase !== 'end') { d.z += d.v * dt; if (Math.abs(d.z) > 280) { d.z = 280 * Math.sign(d.z); d.v *= -1; } } if (d.hit) d.hit += dt; }
     if (this.phase === 'aim' && this.left <= LAST && !this.auto && !this.over) { this.over = true; this.on('finish', 0); this.show(''); } if (g.on && this.phase !== 'fly' && this.phase !== 'end' && !(g.early && this.phase === 'run' && this.s > RUNUP - 0.12)) { g.w += dt * (this.mode === 'inquieto' ? 2.5 : 1.6); const to = Math.sin(g.w) * g.amp + (this.mode === 'lado' ? Math.sign(this.z0) * 60 : 0); g.z += (to - g.z) * Math.min(1, dt * 6); g.hz = g.z; }
+    if (this.late) { if ((this.late.t -= dt) <= 0) this.late = null; else if (this.phase === 'end') this.skip(); else if (this.phase === 'aim' && this.s >= 0.05) this.shoot(this.late.q); }
     if (this.phase === 'aim') { if (this.auto) { if (this.s > this.wait) this.brain(); } else if (this.teach && this.n < 3 && this.s > 0.5) { if (this.goals < 1) this.show('shoot'); else if (!this.taught && this.n === 2) this.show('curve'); } return; }
     if (this.phase === 'run') { if (g.early && this.s > RUNUP - 0.12) this.move(dt, 0, true); if (this.s >= RUNUP) { this.phase = 'fly'; this.s = 0; this.on('shot', cl((0.85 - this.shot!.T) / 0.43, 0, 1)); } return; }
     if (this.phase === 'fly') { const S = this.shot!, a = this.b, p = this.at(this.s); this.v = { x: (p.x - a.x) / dt, y: (p.y - a.y) / dt, z: (p.z - a.z) / dt }; const was = a.x; this.b = p; this.move(dt, this.s, false);

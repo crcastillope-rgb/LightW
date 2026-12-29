@@ -11,14 +11,14 @@ export type { SaltaEvents };
 
 const LONA = 104, RM = 168, COM = 95, H = Math.PI / 2, sm = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }, rnd = (a: number, b: number) => a + Math.random() * (b - a), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export class Salta {
-  st: Stage; body: Body; bits: Bits; sim: SaltaSim; private sky: Sky; private mat!: THREE.Mesh; private rest: number[] = []; private osc = { a: 0, t: 0 }; private coins!: THREE.InstancedMesh; private pop: { y: number; t: number }[] = []; private hoop!: THREE.Mesh; private crown!: THREE.Mesh; private guide = new THREE.Group(); private zone!: THREE.Mesh; private bull!: THREE.Mesh; private dot!: THREE.Mesh; private gk = 0; private blob!: THREE.Mesh; private trail: Ribbon[]; private stars: Stars; private clouds!: THREE.InstancedMesh; private cp: number[][] = []; private w = 0; private cam = { y: 200, d: 640 }; private joy = 0; private lie = 0; private tick = 0; private x0 = 0; private y0 = 0; private t0 = 0; private touch = false; private spun = false; private fl = 0;
+  st: Stage; body: Body; bits: Bits; sim: SaltaSim; private sky: Sky; private mat!: THREE.Mesh; private rest: number[] = []; private osc = { a: 0, t: 0 }; private coins!: THREE.InstancedMesh; private pop: { y: number; t: number }[] = []; private hoop!: THREE.Mesh; private crown!: THREE.Mesh; private guide = new THREE.Group(); private zone!: THREE.Mesh; private bull!: THREE.Mesh; private dot!: THREE.Mesh; private gk = 0; private blob!: THREE.Mesh; private trail: Ribbon[]; private stars: Stars; private clouds!: THREE.InstancedMesh; private cp: number[][] = []; private w = 0; private cam = { y: 200, d: 640 }; private joy = 0; private lie = 0; private tick = 0; private F = new Map<number, { x: number; y: number; t: number; lx: number; ly: number; at: number; spun: boolean }>(); private who = 0; private t0 = 0; private fl = 0;
   constructor(canvas: HTMLCanvasElement, A: Athlete, on: (e: any, d: any) => void, o: { dpr?: number; skin?: Skin } = {}) {
     this.st = new Stage(canvas, { fov: 58, dpr: o.dpr }); this.body = new Body(A, { skin: o.skin }); this.body.paint({ m: ['cuadriceps', 'gemelos', 'soleo'], m2: ['gluteo_mayor', 'abdomen'], m3: ['femoral', 'gluteo_medio'] }); this.st.scene.add(this.body.root); this.sky = new Sky(this.st.scene); this.world(); this.bits = new Bits(this.st.scene, 140); this.stars = new Stars(this.st.scene); this.trail = [0, 1].map(() => new Ribbon(this.st.scene, 14, 7, '#b7a1ff', 0.42));
     this.sim = new SaltaSim((e, d) => { this.react(e, d as any); on(e, d); }); this.reset();
   }
   get auto() { return this.sim.auto; } set auto(v) { this.sim.auto = v; } get left() { return this.sim.left; } set left(v) { this.sim.left = v; } get level() { return this.sim.level; } set level(v) { this.sim.level = v; } get teach() { return this.sim.teach; } set teach(v) { this.sim.teach = v; } get best() { return this.sim.best; } set best(v) { this.sim.best = v; } get span() { return this.sim.span; } set span(v) { this.sim.span = v; } get t() { return this.sim.t; } get over() { return this.sim.over; } get score() { return this.sim.score; }
   stats() { return this.sim.stats(); }
-  reset() { this.sim.reset(); this.pop = []; this.osc = { a: 0, t: 0 }; this.joy = 0; this.lie = 0; this.touch = false; this.body.flash.value = 0; this.trail.forEach(t => t.clear()); }
+  reset() { this.sim.reset(); this.pop = []; this.osc = { a: 0, t: 0 }; this.joy = 0; this.lie = 0; this.F.clear(); this.body.flash.value = 0; this.trail.forEach(t => t.clear()); }
   private world() {
     const S = this.st.scene, k = this.st.key; S.fog = new THREE.Fog('#7b3a9c', 2600, 8200); k.position.set(260, 520, 330); Object.assign(k.shadow.camera, { left: -230, right: 230, top: 260, bottom: -200, near: 10, far: 1300 }); k.shadow.camera.updateProjectionMatrix(); this.st.light('#ff7a72', 2.4, -300, 140, -560); this.st.light('#8f6bff', 1.5, 420, 160, -160);
     const fl = tex(256, 256, g => { g.fillStyle = '#3a1f73'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#42257f'; g.fillRect(0, 0, 128, 128); g.fillRect(128, 128, 128, 128); }); fl.repeat.set(46, 46); const floor = new THREE.Mesh(new THREE.PlaneGeometry(17000, 17000).rotateX(-H), new THREE.MeshStandardMaterial({ map: fl, roughness: 0.7 })); floor.receiveShadow = true; S.add(floor);
@@ -51,10 +51,12 @@ export class Salta {
   }
   step(dt: number) { this.sim.step(dt); this.bits.step(dt); }
 
-  // ---- dedos: mantener gira, soltar estira, deslizar da una pirueta ----
-  down(x: number, y: number) { this.x0 = x; this.y0 = y; this.t0 = performance.now(); this.touch = true; this.spun = false; this.sim.press(x < this.st.canvas.clientWidth / 2 ? -1 : 1); }
-  move(x: number, y: number) { if (!this.touch || this.spun) return; const dx = x - this.x0, dy = y - this.y0; if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy) * 1.2) { this.spun = true; const quick = performance.now() - this.t0 < 220 && Math.abs(this.sim.a) < 70; if (quick) this.sim.release(); this.sim.spinAround(); } }
-  up() { this.touch = false; this.sim.release(); }
+  // ---- dedos: mantener gira, soltar estira, deslizar rápido da una pirueta ----
+  // Manda el último dedo que se apoyó. Si se levanta y queda otro que también estaba girando, sigue ese; uno que solo descansa en la pantalla no cuenta.
+  down(x: number, y: number, id = 0, t = performance.now()) { const s = this.sim, on = s.hold || s.ready; this.F.set(id, { x, y, t, lx: x, ly: y, at: t, spun: false }); this.who = id; if (!on) { this.t0 = t; s.press(x < this.st.canvas.clientWidth / 2 ? -1 : 1); } }
+  move(x: number, y: number, id = 0, t = performance.now()) { const f = this.F.get(id); if (!f || f.spun) return; if (t - f.at >= 40) { /* un dedo que se corre de a poco mientras gira no está pidiendo una pirueta */ if (Math.hypot(x - f.lx, y - f.ly) < 0.12 * (t - f.at)) { f.x = x; f.y = y; } f.lx = x; f.ly = y; f.at = t; } const dx = x - f.x, dy = y - f.y; if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy) * 1.2) { f.spun = true; if (t - f.t < 220 && Math.abs(this.sim.a) < 70 && this.F.size < 2) this.sim.release(); this.sim.spinAround(); } }
+  up(id = 0) { if (!this.F.delete(id) || id !== this.who) return; const o = [...this.F].reverse().find(([, f]) => f.t >= this.t0); if (o) this.who = o[0]; else this.sim.release(); }
+  cancel(id = 0) { this.up(id); }
   key(k: string) { if (k === 'u') this.sim.spinAround(); else if (this.sim.hold) this.sim.release(); else this.sim.press(k === 'l' ? -1 : 1); }
 
   draw(dt: number) {

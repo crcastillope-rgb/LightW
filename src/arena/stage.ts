@@ -29,12 +29,15 @@ export const lathe = (p: number[][], n = 28) => new THREE.LatheGeometry(p.map(q 
 export const disc0 = (n = 16) => lathe([[0.001, -0.5], [0.95, -0.5], [1, -0.36], [1, 0.36], [0.95, 0.5], [0.001, 0.5]], n);
 export const disc = (n = 28) => lathe([[0.001, -0.3], [0.3, -0.3], [0.72, -0.3], [0.8, -0.5], [0.95, -0.5], [1, -0.36], [1, 0.36], [0.95, 0.5], [0.8, 0.5], [0.72, 0.3], [0.3, 0.3], [0.001, 0.3]], n);
 
+/** Calidad a la que llegó este teléfono: el juego que sigue parte de ahí, en vez de volver a ir lento al principio. Cada semana se prueba de nuevo con un poco más. */
+let LEVEL = 0; try { const [l, t] = (localStorage.getItem('lightw.calidad') || '0 0').split(' ').map(Number); LEVEL = l > 0 && l < 5 ? (Date.now() - t < 6048e5 ? l : l - 1) : 0; } catch { /* sin memoria */ }
+function keepLevel(l: number) { LEVEL = l; try { localStorage.setItem('lightw.calidad', `${l} ${Date.now()}`); } catch { /* da lo mismo */ } }
 export class Stage {
-  R: THREE.WebGLRenderer; scene = new THREE.Scene(); cam: THREE.PerspectiveCamera; key: THREE.DirectionalLight; private shake = 0; private ms = 16; private level = 0; private dpr: number; private n = 0; base = new THREE.Vector3(); look = new THREE.Vector3(); roll = 0; /** cuánto sube la escena en pantalla (0–1), para dejar sitio a los textos de abajo */ lift = 0;
+  R: THREE.WebGLRenderer; scene = new THREE.Scene(); cam: THREE.PerspectiveCamera; key: THREE.DirectionalLight; private shake = 0; private ms = 16; private level = 0; private dpr: number; private n = 0; private next = 0; base = new THREE.Vector3(); look = new THREE.Vector3(); roll = 0; /** cuánto sube la escena en pantalla (0–1), para dejar sitio a los textos de abajo */ lift = 0;
   constructor(public canvas: HTMLCanvasElement, o: { fov?: number; dpr?: number; alpha?: boolean } = {}) {
-    this.R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: !!o.alpha, powerPreference: 'high-performance' }); this.dpr = Math.min(devicePixelRatio || 1, o.dpr ?? 2); this.R.setPixelRatio(this.dpr); this.R.shadowMap.enabled = true; this.R.shadowMap.type = THREE.PCFSoftShadowMap; this.R.toneMapping = THREE.NeutralToneMapping; this.R.toneMappingExposure = 1; this.cam = new THREE.PerspectiveCamera(o.fov ?? 60, 1, 20, 12000);
+    this.R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: !!o.alpha, powerPreference: 'high-performance' }); this.dpr = Math.min(devicePixelRatio || 1, o.dpr ?? 2); this.level = LEVEL; this.R.setPixelRatio(this.ratio()); this.R.shadowMap.enabled = true; this.R.shadowMap.type = THREE.PCFSoftShadowMap; this.R.toneMapping = THREE.NeutralToneMapping; this.R.toneMappingExposure = 1; this.cam = new THREE.PerspectiveCamera(o.fov ?? 60, 1, 20, 12000);
     this.ambient(); canvas.addEventListener('webglcontextrestored', () => this.ambient());
-    this.key = new THREE.DirectionalLight('#fff3ea', 2.6); this.key.castShadow = true; this.key.shadow.mapSize.set(1024, 1024); this.key.shadow.bias = -0.0006; this.key.shadow.normalBias = 1.2; this.key.shadow.radius = 4; Object.assign(this.key.shadow.camera, { left: -170, right: 170, top: 190, bottom: -150, near: 10, far: 1100 }); this.scene.add(this.key, this.key.target);
+    this.key = new THREE.DirectionalLight('#fff3ea', 2.6); this.key.castShadow = this.level < 3; this.key.shadow.mapSize.set(1024, 1024); this.key.shadow.bias = -0.0006; this.key.shadow.normalBias = 1.2; this.key.shadow.radius = 4; Object.assign(this.key.shadow.camera, { left: -170, right: 170, top: 190, bottom: -150, near: 10, far: 1100 }); this.scene.add(this.key, this.key.target);
   }
   /** Luz de ambiente. Vive en la memoria gráfica: si el teléfono corta el 3D y lo devuelve hay que armarla de nuevo, o los cuerpos quedan oscuros. */
   private ambient() {
@@ -42,14 +45,15 @@ export class Stage {
     e.background = lin('#2b1f3d'); box('#ffffff', 8, 9, 6, -5, 8, 4); box('#ff8a90', 5, 10, 5, 9, 1, 0); box('#8f6bff', 6, 4, 9, -4, 1, -9); box('#c9b8ff', 4, 4, 9, -4, 2, 9); box('#3a2a50', 1, 20, 20, 0, -7, 0); const g = new THREE.PMREMGenerator(this.R); this.scene.environment = g.fromScene(e, 0.03).texture; this.scene.environmentIntensity = 0.7; g.dispose();
   }
   light(c: string, i: number, x: number, y: number, z: number) { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); this.scene.add(l, l.target); return l; }
-  size() { const c = this.canvas, w = c.clientWidth, h = c.clientHeight, p = this.R.getPixelRatio(); if (!w || !h || (c.width === Math.floor(w * p) && c.height === Math.floor(h * p))) return; this.R.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+  private ratio() { return Math.max(1, this.dpr * [1, 0.78, 0.6, 0.6, 0.5][this.level]); }
+  size() { if (this.next) { this.R.setPixelRatio(this.next); this.next = 0; } const c = this.canvas, w = c.clientWidth, h = c.clientHeight, p = this.R.getPixelRatio(); if (!w || !h || (c.width === Math.floor(w * p) && c.height === Math.floor(h * p))) return; this.R.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
   /** Sacudida de cámara; con «reducir movimiento» activado en el teléfono, no se mueve. */
   bump(k: number) { if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.shake = Math.min(1, Math.max(this.shake, k)); }
   render(t: number, dt: number) {
     this.size(); this.shake *= Math.exp(-dt * 7); const s = this.shake * this.shake * 26, c = this.cam; c.position.copy(this.base).add(V.set(Math.sin(t * 71) * s, Math.sin(t * 83 + 1) * s, Math.sin(t * 97 + 2) * s)); c.up.set(0, 1, 0); c.lookAt(this.look); if (this.roll) c.rotateZ(this.roll); const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (this.lift > 0.001) c.setViewOffset(w, h, 0, h * this.lift, w, h); else if (c.view?.enabled) c.clearViewOffset(); this.R.render(this.scene, c);
   }
-  /** Si el teléfono no alcanza a dibujar fluido, baja la resolución y después las sombras. */
-  pace(dt: number) { this.ms += (Math.min(80, dt * 1000) - this.ms) * 0.05; if (++this.n < 70 || this.ms < 21 || this.level > 3) return; this.n = 0; this.level++; if (this.level === 3) { this.key.castShadow = false; } else this.R.setPixelRatio(Math.max(1, this.dpr * [1, 0.78, 0.6, 0.6, 0.5][this.level])); }
+  /** Si el teléfono no alcanza a dibujar fluido, baja la resolución y después las sombras. Cambiar el tamaño borra el lienzo: por eso se hace en `size`, justo antes de dibujar el cuadro que sigue. */
+  pace(dt: number) { this.ms += (Math.min(80, dt * 1000) - this.ms) * 0.05; if (++this.n < 70 || this.ms < 21 || this.level > 3) return; this.n = 0; keepLevel(++this.level); if (this.level === 3) this.key.castShadow = false; else this.next = this.ratio(); }
   dispose() { this.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); for (const x of Array.isArray(m.material) ? m.material : [m.material]) x.dispose(); } }); this.scene.environment?.dispose(); this.R.dispose(); this.R.forceContextLoss?.(); }
 }
 const V = new THREE.Vector3(), Qx = new THREE.Quaternion(), Ex = new THREE.Euler(), Mx = new THREE.Matrix4(), Sx = new THREE.Vector3();

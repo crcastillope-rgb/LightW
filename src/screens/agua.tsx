@@ -70,11 +70,13 @@ const Guide = () => <Section title="Lo que se sabe"><div class="gde">
 
 /** Sorbos entre series: aparece cuando toca, y un toque lo anota. */
 export function useSip(): [boolean, () => void] { useClock(); now.value; const due = sipNow(); return [due, () => void pourGlass(SIP, true)]; }
-/** Aviso que flota en el juego y en los últimos segundos del descanso. */
+/** Aviso al elegir el juego y en los últimos segundos del descanso. */
 export function SipChip({ class: c }: { class?: string }) {
   const [due, sip] = useSip(), [ok, setOk] = useState(false); useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(false), 1500); return () => clearTimeout(t); }, [ok]); if (!live.value || (!due && !ok)) return null;
   return <button type="button" class={cx('sip', ok && 'ok', c)} onClick={() => { if (ok) return; setOk(true); sip(); }}><Icon n={ok ? 'check' : 'gota'} s={19} w={2.6} /><span><b>{ok ? 'Anotado' : 'Toma unos sorbos'}</b></span></button>;
 }
+/** El mismo aviso mientras se juega: solo se lee, para que el pulgar no lo anote sin querer. */
+export function SipNote() { const [due] = useSip(); return live.value && due ? <span class="sip-n"><Icon n="gota" s={17} w={2.4} />Toma unos sorbos</span> : null; }
 /** Botón de agua en la fila del descanso. */
 export function SipButton({ off }: { off: boolean }) { const [due, sip] = useSip(); if (!waterPrefs.value.on) return null; return <button type="button" class={cx('h2o', due && 'due')} disabled={off} aria-label={`Anotar ${SIP} ml de agua`} onClick={() => { sip(); toast(`Anoté ${amount(SIP)} de agua`); }}><Icon n="gota" s={20} />{due ? 'Toma agua' : 'Agua'}</button>; }
 /** Texto para Ajustes. */

@@ -8,3 +8,8 @@ export async function phone(opts = {}) {
 }
 /** Página con registro de errores: al final de cada prueba no debe haber ninguno. */
 export async function open(c, url, wait = '.screen') { const p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push('error: ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|ERR_FAILED|status of 40[04]/.test(m.text())) p.errs.push('consola: ' + m.text().slice(0, 300)); }); await p.goto(url); if (wait) await p.waitForSelector(wait); return p; }
+/** Dedos de verdad, varios a la vez y cada uno con su número. El mouse no sirve para probar los juegos: nunca desliza largo ni se apoya con dos pulgares. */
+export async function fingers(p) {
+  const cdp = await p.context().newCDPSession(p), pts = new Map(), send = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...pts].map(([id, q]) => ({ x: q[0], y: q[1], id })) });
+  const F = { down: async (id, x, y) => { pts.set(id, [x, y]); await send('touchStart'); }, move: async (id, x, y) => { pts.set(id, [x, y]); await send('touchMove'); }, up: async id => { pts.delete(id); await send('touchEnd'); }, swipe: async (id, x, y, dx, dy, n = 6, ms = 90) => { await F.down(id, x, y); for (let i = 1; i <= n; i++) { await p.waitForTimeout(ms / n); await F.move(id, x + (dx * i) / n, y + (dy * i) / n); } await F.up(id); } }; return F;
+}
