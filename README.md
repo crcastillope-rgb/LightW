@@ -8,6 +8,7 @@ Mi registro de gimnasio. Se usa como app en el teléfono, funciona sin internet 
 - **Hoy:** qué toca, qué peso intentar en cada ejercicio y cómo va la semana.
 - **Entrenar:** un botón grande marca la serie que sigue; teclado propio con discos por lado, descanso con aviso, superseries, calentamiento y cronómetro para lo que se aguanta.
 - **Descansar:** cinco juegos (Corre, Trampolín, Penales, Quemadas y Pega) que duran lo mismo que tu descanso y te devuelven a tu serie a tiempo.
+- **Rutas:** mide trekking, senderismo y carreras con el GPS, en un mapa 3D. Modo bolsillo, mapas para usar sin señal, seguir una ruta con aviso si te sales, perfil de altura, parciales, marcas y archivos GPX. Tus rutas quedan en el teléfono.
 - **Agua:** un botón para sumar cada vaso, tu meta del día, avisos y unos sorbos entre series, con una guía de lo que se sabe y sus fuentes.
 - **Tu semana:** puntos por cumplir tu propia meta, volver a tiempo y tres misiones que cambian cada lunes.
 - **Tu personaje:** un generador de skins para los juegos y una pieza a elección por cada día entrenado.
@@ -20,12 +21,15 @@ Mi registro de gimnasio. Se usa como app en el teléfono, funciona sin internet 
 - **Espalda y postura:** siete ejercicios de movilidad, una rutina de 20 minutos y qué dicen los estudios, con sus fuentes.
 - **Cuello:** cinco ejercicios y una guía corta para partir con cuidado, con sus fuentes.
 - **Comunidad:** muro y perfiles con la gente que invites. Aparece cuando se conecta el servidor (`servidor/LEEME.md`).
-- **Ejercicios:** 151 con maniquí 3D que se mueve como corresponde, técnica, errores comunes y alternativas si la máquina está ocupada. También se buscan tocando el músculo. Si creaste uno que después llega a la app, se juntan sin perder el historial.
+- **Ejercicios:** 154 con maniquí 3D que se mueve como corresponde, técnica, errores comunes y alternativas si la máquina está ocupada. También se buscan tocando el músculo. Si creaste uno que después llega a la app, se juntan sin perder el historial.
 - Trabaja en kilos o en libras, en general o por ejercicio.
 - Trae el historial de Hevy o Strong, hace copias automáticas y arma imágenes para compartir.
 
 ## Dónde quedan los datos
 En el teléfono. Este repositorio es público y no tiene ningún dato personal. Para cambiar de teléfono: Ajustes → Guardar un respaldo, y en el nuevo, Restaurar un respaldo.
+
+## Como APK
+Hoy se instala desde Chrome. Está todo listo para armarla también como APK, que puede medir una ruta con la pantalla apagada: los pasos están en `apk/LEEME.md`.
 
 ## Hacer cambios
 Pídeselos a Claude Code en este repositorio. Las instrucciones que necesita están en `CLAUDE.md`.
@@ -36,4 +40,4 @@ npm run build      # vuelve a armar la app
 npm test           # revisa que todo funcione
 ```
 
-Los créditos del maniquí, la letra y el código abierto están en `CREDITOS.md`.
+Los créditos del maniquí, los mapas, la letra y el código abierto están en `CREDITOS.md`.

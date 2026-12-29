@@ -1,0 +1,45 @@
+# Arma la APK de LightW. Solo corre cuando alguien lo pide: Actions, «Crear APK», Run workflow. Los pasos están en apk/LEEME.md
+name: Crear APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: apk
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apk
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Bajar las piezas
+        run: npm ci
+      - name: Sacar la llave de tu frase secreta
+        env:
+          APK_CLAVE: ${{ secrets.APK_CLAVE }}
+        run: node llave.mjs
+      - name: Armar el proyecto
+        run: node armar.mjs
+      - name: Construir y firmar
+        working-directory: apk/android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+      - name: Dejarla en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('../package.json').version")
+          cp android/app/build/outputs/apk/release/app-release.apk "LightW-$V.apk"
+          gh release delete "apk-$V" --yes --cleanup-tag 2> /dev/null || true
+          gh release create "apk-$V" "LightW-$V.apk" --title "LightW $V para Android" --notes "Baja el archivo .apk en tu teléfono y ábrelo para instalarla."

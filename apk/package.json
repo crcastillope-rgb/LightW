@@ -1,0 +1,26 @@
+{
+  "name": "lightw-apk",
+  "private": true,
+  "type": "module",
+  "description": "Arma la APK de LightW. Los pasos están en LEEME.md",
+  "scripts": {
+    "llave": "node llave.mjs",
+    "armar": "node armar.mjs"
+  },
+  "dependencies": {
+    "@capacitor-community/keep-awake": "9.0.0",
+    "@capacitor-community/text-to-speech": "9.0.1",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/local-notifications": "9.0.1",
+    "@capacitor/share": "9.0.3",
+    "@capgo/background-geolocation": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1",
+    "@noble/curves": "2.5.2"
+  },
+  "engines": { "node": ">=24" }
+}

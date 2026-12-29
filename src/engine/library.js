@@ -229,7 +229,7 @@ const EX=[
  s:['Ajusta el asiento a la altura de la cadera.','Pedalea a ritmo constante con la espalda recta.','Sube o baja la resistencia según tu plan.'],
  e:['Asiento muy bajo: carga las rodillas.']},
 {id:'run',n:'Trote en cinta',g:'cardio',q:'Cinta',ty:'c',m:['cuadriceps','pantorrilla'],m2:['femoral','gluteo'],
- al:['cinta de correr','correr','treadmill','running','run','jogging','trote','cinta','caminadora','correr','trotar'],
+ al:['cinta de correr','treadmill','run','treadmill run','trote en cinta','correr en cinta','cinta','caminadora'],
  a:{cyc:1,c:['Trota con pasos cortos, brazos relajados a 90°'],d:[.74]},
  s:['Parte caminando para calentar.','Trota con pasos cortos y brazos relajados.','Mira al frente, no a tus pies.'],
  e:['Agarrarte de las barras todo el tiempo.','Dar pasos muy largos.']}

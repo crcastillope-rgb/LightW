@@ -26,9 +26,11 @@ import { DuoBlock } from './duo';
 import { composeCard, socialOn } from './community';
 import { GoalRow } from './goals';
 import { WeekCard } from './liga';
+import { RouteSummary } from './ruta';
+import type { Trip } from './rutas';
 import { openShare } from './share';
 
-export const openSummary = (id: string, fresh = false, from?: Element | null) => openPage(() => <Summary id={id} fresh={fresh} />, { key: 'wo:' + id, from, label: 'Entreno', cls: fresh ? 'fresh' : '' });
+export const openSummary = (id: string, fresh = false, from?: Element | null) => openPage(() => { const w = workouts.value[id]; return w?.route ? <RouteSummary w={w as Trip} fresh={fresh} /> : <Summary id={id} fresh={fresh} />; }, { key: 'wo:' + id, from, label: 'Entreno', cls: fresh ? 'fresh' : '' });
 /** Abre lo que hubo un día; si fueron varios entrenos, pregunta cuál. */
 export async function openDay(l: Workout[], from?: Element | null) { if (l.length < 2) return openSummary(l[0].id, false, from); const v = await menu(cap(fmtDate(l[0].start, { weekday: 'long', day: 'numeric', month: 'long' })), [...l].reverse().map(w => ({ value: w.id, label: nice(w.name), text: `${fmtTime(w.start)}, ${duration(w.end - w.start)}` }))); if (v) openSummary(v); }
 export { prText, workPaint };

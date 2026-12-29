@@ -1,0 +1,19 @@
+{
+  "appId": "cl.lightw.app",
+  "appName": "LightW",
+  "webDir": "www",
+  "backgroundColor": "#160c1f",
+  "loggingBehavior": "none",
+  "server": {
+    "url": "https://crcastillope-rgb.github.io/LightW/",
+    "errorPath": "index.html"
+  },
+  "android": {
+    "useLegacyBridge": true,
+    "resolveServiceWorkerRequests": false
+  },
+  "plugins": {
+    "SystemBars": { "style": "DARK", "insetsHandling": "css" },
+    "LocalNotifications": { "smallIcon": "ic_stat_lightw", "iconColor": "#FF5364" }
+  }
+}

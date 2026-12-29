@@ -15,6 +15,20 @@ function walking(u: number, tilt = 0, H = 0, z = 7.5): Pose {
 const marks = (u: number, travel: number, n: number, x0: number, x1: number, y: number, w: number): Part[] => { const gap = travel / n, off = (u * travel) % gap, l: Part[] = []; for (let k = -4; k < 6; k++) { const x = k * gap + gap * 0.5 - off; if (x > x0 && x < x1) l.push(box([x, y, 0], [2.6, 0.3, w], 'plate')); } return l; };
 
 const TAU = Math.PI * 2, wave = (u: number, p = 0) => Math.cos(TAU * (u - p));
+/** Trote: el pie apoyado retrocede a la misma velocidad que el piso, así no resbala. `H` = altura de la cinta. */
+function running(u: number, H = 0): Pose {
+  const l = [foot(u), foot(u + 0.5)], yaw = wave(u, 0.86), hand = (q: number): number[] => { const s = wave(q, 0.4) * 0.86, a = [-4, -37, 4, 14], b = [25, -33, 0, 22], c = [36, -9, -8, 34]; return b.map((x, i) => x + ((c[i] - a[i]) / 2) * s + ((c[i] + a[i] - 2 * x) / 2) * s * s); };
+  return pose({ p: [0, H + bob(u), 0], r: [7 * yaw, 7, 3 * wave(u, 0.12)], c: [-15 * yaw, 5, -2.6 * wave(u, 0.12)], h: [8 * yaw, -8, 0], a: [hand(u), hand(u + 0.5)], e: two(() => [-1, -0.35, 0.35]), fw: l.map((q, i) => [q[0], H + q[1], (i ? -1 : 1) * 7]), td: l.map((q, i) => sole(q[2], i ? -1 : 1)), kd: two(s => [1, 0.25, s * 0.06]), b: l.map(q => q[3]) });
+}
+/** Sendero en subida de `T` grados que se va hacia atrás, con piedras a los lados. `H` = altura bajo el cuerpo. */
+function path(u: number, T: number, H: number): Part[] {
+  const g = (v: V): V => [v[0] * cos(T) - v[1] * sin(T), v[0] * sin(T) + v[1] * cos(T), v[2]], f = (v: V): V => add(g(v), [0, H, 0]), R = [[-140, -39, 7.5, 5], [-96, 40, 6, 4], [-52, -41, 5, 3.6], [-8, 39, 8, 5.4], [36, -39, 6.4, 4.4], [80, 41, 5, 3.4]], W = W_TRAVEL * 2, rocks: Part[] = []; R.forEach(([x0, z, r, h], i) => { const x = ((((x0 - u * W_TRAVEL + 106) % W) + W) % W) - 106; if (x < -92 || x > 92) return; rocks.push(box([x, h * 0.4, z], [r * 2.1, h * 1.5, r * 1.7], i % 2 ? 'plate2' : 'frame', nrm([1, 0, 0.3 * (i % 3) - 0.2]), [0, 1, 0])); });
+  return [box([0, -4, 0], [196, 8, 96], 'iron'), box([0, -0.9, 0], [196, 2, 52], 'belt'), ...marks(u, W_TRAVEL, 2, -95, 95, 0, 44)].concat(rocks).map(p => moved(p, f, g));
+}
+/** Mochila pegada a la espalda: alto, grosor y ancho. */
+function pack(P: Pose, h: number, th: number, w: number): Part[] {
+  const t = trunk(P), at = (f: number, up: number, z = 0) => on(t.nk, t.C, f, up, z), back = -11.5 - th / 2, top = h > 45 ? 9 : 1; return ([box(at(back, top - h / 2), [h, th, w], 'plate', t.C.u, mul(t.C.f, -1)), box(at(back - th / 2 - 2.6, top - h * 0.62), [h * 0.48, 6, w * 0.74], 'plate2', t.C.u, mul(t.C.f, -1)), ...(h > 45 ? [box(at(back, top + 4), [8, th + 2, w + 1], 'plate2', t.C.u, mul(t.C.f, -1))] : []), ...two(s => [[-11, 0, 7.6], [-7, 4.2, 7.9], [-1.5, 5.4, 8.2], [3.6, 3.2, 8.7], [7.4, -1.6, 9.3], [9.4, -7.6, 10], [9.8, -14, 11.4], [7.8, -20, 13.6], [3, -25, 15.6], [-4, -28.5, 16], [-11, -30, 13.6]].map(q => at(q[0], q[1], s * q[2])).flatMap((p, i, l) => (i ? [tube(add(l[i - 1], sub(p, l[i - 1]), -0.06), add(p, sub(p, l[i - 1]), 0.06), 3.8, 'iron', 0.9, on([0, 0, 0], t.C, i < 3 ? 0.1 : 1, i < 5 ? 1 - i * 0.18 : 0, i > 6 ? s * 0.9 : 0))] : []))).flat()] as Part[]).map(q => ({ ...q, soft: 1 as const }));
+}
 
 export const CARDIO: Record<string, Rig> = {
   bike: { cam: [34, 76], at(u) {
@@ -23,11 +37,21 @@ export const CARDIO: Record<string, Rig> = {
     const cr = two((s, i) => tube([bb[0], bb[1], s * 8.6], [ped[i][0], ped[i][1], s * 8.6], 3.2, 'steel', 1.8)); return { P, G: [...cr, ...two((s, i) => box([ped[i][0], ped[i][1], s * 13], [10, 2.6, 9.4], 'iron', f[i].toe, [-f[i].toe[1], f[i].toe[0], 0])), ...two((s, i) => rod([ped[i][0], ped[i][1], s * 8.6], [ped[i][0], ped[i][1], s * 17], 0.8)), disc(bb, [0, 0, 1], 6.5, 14, 'iron'), disc(wx, [0, 0, 1], 23, 8, 'plate'), disc(wx, [0, 0, 1], 9, 10, 'iron'), ...[0, 1, 2].map(k => disc([wx[0] + 16 * sin(1080 * u + k * 120), wx[1] + 16 * cos(1080 * u + k * 120), 0], [0, 0, 1], 3, 9, 'plate2')), tube([bb[0], bb[1], 0], [-2, 80, 0], 7), tube([-2, 80, 0], [-6, 92, 0], 4.6, 'steel'), pad([-20, 94.8, 0], [12, 93.6, 0], [0, 1, 0], 17, 5.4), tube([bb[0], bb[1], 0], [54, 78, 0], 7), tube([54, 78, 0], [58, 118, 0], 5.4), tube([55, 82, 0], [66, 40, 0], 4.4), tube([bb[0], bb[1] - 2, 0], [-22, 6, 0], 6.5), tube([bb[0], bb[1] - 2, 0], [84, 6, 0], 6.5), tube([-22, 3, -24], [-22, 3, 24], 6), tube([84, 3, -24], [84, 3, 24], 6), rod([59, 122, -27], [59, 122, 27], 1.7, 'iron'), box([60, 131, 0], [3.4, 13, 22], 'iron', [0.9, 0.4, 0], [-0.4, 0.9, 0]), tube([58, 118, 0], [60, 128, 0], 3.4)] };
   } },
   run: { cam: [36, 78], hand: 'loose', at(u) {
-    // el pie apoyado retrocede a la misma velocidad que la cinta: no resbala
-    const H = 17, l = [foot(u), foot(u + 0.5)], yaw = wave(u, 0.86), hand = (q: number): number[] => { const s = wave(q, 0.4) * 0.86, a = [-4, -37, 4, 14], b = [25, -33, 0, 22], c = [36, -9, -8, 34]; return b.map((x, i) => x + ((c[i] - a[i]) / 2) * s + ((c[i] + a[i] - 2 * x) / 2) * s * s); };
-    const P = pose({ p: [0, H + bob(u), 0], r: [7 * yaw, 7, 3 * wave(u, 0.12)], c: [-15 * yaw, 5, -2.6 * wave(u, 0.12)], h: [8 * yaw, -8, 0], a: [hand(u), hand(u + 0.5)], e: two(() => [-1, -0.35, 0.35]), fw: l.map((q, i) => [q[0], H + q[1], (i ? -1 : 1) * 7]), td: l.map((q, i) => { const s = i ? -1 : 1, h: V = [cos(4), 0, s * sin(4)]; return [h[0] * cos(q[2]), sin(q[2]), h[2] * cos(q[2]), -h[0] * sin(q[2]), cos(q[2]), -h[2] * sin(q[2])]; }), kd: two(s => [1, 0.25, s * 0.06]), b: l.map(q => q[3]) });
-    const gap = TRAVEL / 4, off = (u * TRAVEL) % gap, marks: Part[] = []; for (let k = -2; k < 3; k++) { const x = k * gap + gap * 0.5 - off; if (x > -72 && x < 62) marks.push(box([x, H - 0.06, 0], [2.6, 0.3, 40], 'plate')); }
-    return { P, G: [box([-6, H - 1.6, 0], [150, 3.2, 46], 'belt'), ...marks, ...two(s => box([-6, H - 2.5, s * 27.5], [156, 7, 8.5], 'frame')), disc([-80, H - 3.4, 0], [0, 0, 1], 3.6, 50, 'iron'), box([78, H - 1, 0], [26, 17, 62], 'pad'), ...two(s => [tube([74, H, s * 29], [66, H + 104, s * 29], 6), tube([66, H + 100, s * 29], [30, H + 92, s * 29], 4.6), box([-66, 5, s * 27], [10, 9.6, 6], 'iron')]).flat(), tube([66, H + 104, -29], [66, H + 104, 29], 5), box([68, H + 114, 0], [4, 20, 40], 'iron', [0.88, 0.47, 0], [-0.47, 0.88, 0])] };
+    const H = 17, P = running(u, H); return { P, G: [box([-6, H - 1.6, 0], [150, 3.2, 46], 'belt'), ...marks(u, TRAVEL, 4, -72, 62, H - 0.06, 40), ...two(s => box([-6, H - 2.5, s * 27.5], [156, 7, 8.5], 'frame')), disc([-80, H - 3.4, 0], [0, 0, 1], 3.6, 50, 'iron'), box([78, H - 1, 0], [26, 17, 62], 'pad'), ...two(s => [tube([74, H, s * 29], [66, H + 104, s * 29], 6), tube([66, H + 100, s * 29], [30, H + 92, s * 29], 4.6), box([-66, 5, s * 27], [10, 9.6, 6], 'iron')]).flat(), tube([66, H + 104, -29], [66, H + 104, 29], 5), box([68, H + 114, 0], [4, 20, 40], 'iron', [0.88, 0.47, 0], [-0.47, 0.88, 0])] };
+  } },
+  run_out: { cam: [36, 78], hand: 'loose', mat: 2, skip: ['pista'], at(u) { return { P: running(u, 0.9), G: [box([0, -1, 0], [196, 2, 62], 'belt'), ...marks(u, TRAVEL, 4, -95, 95, -0.08, 54)] }; } },
+  hike: { cam: [34, 78], hand: 'loose', skip: ['pista'], at(u) {
+    // sendero en subida suave, con mochila chica
+    const T = 6, H = 9, P0 = walking(u, T, H), P: Pose = { ...P0, a: two((s, i) => { const k = wave(u + i * 0.5, 0.5); return [3 + 17 * k, -52.5 + 2.6 * k, 7, 20]; }), e: two(() => [-1, -0.5, 0.25]) }; return { P, G: [...path(u, T, H), ...pack(P, 38, 12, 25)] };
+  } },
+  trek: { cam: [32, 78], skip: ['pista', 'cuerpo'], at(u) {
+    // el bastón de cada mano se clava junto con el pie contrario, se queda en el piso y empuja hacia atrás
+    const T = 10, H = 16, L = 112, D = 0.56, P0 = walking(u, T, H), sh = shoulders(P0), G: Part[] = [], hw: V[] = [], g: number[][] = []; two((s, i) => {
+      const q = (((u + (i ? 0 : 0.5)) % 1) + 1) % 1, k = Math.cos(TAU * q), hx = sh[i][0] + 16 + 12.5 * k, x0 = 25, x1 = x0 - W_TRAVEL * D, z = s * 27, on2 = q < D, tx = on2 ? x0 - W_TRAVEL * q : 0;
+      // clavado: la mano queda a la altura que permite el bastón. En el aire: vuelve adelante sin tocar el piso
+      const gy = (x: number) => H + (x * sin(T)) / cos(T), yOf = (x: number, t: number) => gy(t) + Math.sqrt(L * L - (x - t) ** 2), a = (x: number, t: number) => Math.asin((x - t) / L), hEnd = sh[i][0] + 16 + 12.5 * Math.cos(TAU * D), w = (q - D) / (1 - D), e = w * w * (3 - 2 * w), ang = on2 ? a(hx, tx) : lr(a(hEnd, x1), a(sh[i][0] + 28.5, x0), e) + 0.2 * Math.sin(Math.PI * w) ** 1.5, y = on2 ? yOf(hx, tx) : lr(yOf(hEnd, x1), yOf(sh[i][0] + 28.5, x0), e) + 1.5 * Math.sin(Math.PI * w), h: V = [hx, y, z], d: V = [-Math.sin(ang), -Math.cos(ang), 0], tipp = add(h, d, L);
+      hw.push(h); g.push([-d[0], -d[1], 0, 0]); G.push(rod(add(h, d, -7), add(h, d, 7.5), 1.7, 'iron'), rod(add(h, d, 7.5), add(h, d, L * 0.55), 1.05, 'plate2'), rod(add(h, d, L * 0.55), tipp, 0.8, 'steel'), disc(add(h, d, L - 5), d, 3.2, 0.9, 'iron')); });
+    const P: Pose = { ...P0, hw, g, ed: two(s => [-0.8, -0.6, s * 0.35]) }; return { P, G: [...path(u, T, H), ...pack(P, 52, 17, 29), ...G] };
   } },
   stair: { cam: [36, 76], at(u) {
     // los escalones bajan y se van atrás: cada pie viaja con el suyo y después sube dos
