@@ -36,6 +36,7 @@ Si algo nuevo necesita una regla, súmala aquí en su tema. Este archivo no llev
 - **Información de salud.** Cada dato de `core/espalda.ts` y `core/cuello.ts` tiene una fuente: si cambias uno, vuelve a leerla. La app no diagnostica ni promete corregir nada. Las señales de urgencia van primero y no se acortan. El cuello es optativo y hay gente que no debe hacerlo: no lo sumes a los avisos de «Falta trabajo de…», y sus pesos suben de a 1,25 kg.
 - **Agua** (`core/agua.ts`). Hay un solo contador: lo de Hoy y lo de Comida son el mismo número. Tomar de más no da premios ni rachas, los avisos se callan al cumplir la meta y pasar de 1,4 L en una hora se advierte antes de anotar. Quien tiene una enfermedad del riñón o del corazón le pregunta la meta a su médico. Cada dato de la guía (`screens/agua.tsx`) tiene su fuente: si cambias uno, vuelve a leerla.
 - **Avisos de agua.** Con la app abierta es un mensaje, que nunca reemplaza a uno que ofrece deshacer. Recién minimizada es una notificación con «Ya lo tomé», que anota el vaso desde `web/sw.js`. Con la app cerrada una web no puede avisar: para eso está el archivo de calendario. No prometas otra cosa.
+- **La hora del entreno** (`core/hora.ts`). Al terminar se compara el reloj con la hora en que se marcó cada serie. Si calza, no se pregunta nada; si no, se propone una hora y la persona decide: nunca se cambia sola. Lo que ya revisó (`sure`) no se vuelve a preguntar. Un entreno que queda abierto pregunta al volver (`checkOpen` en `screens/logger.tsx`). Una web cerrada no puede avisar: no prometas otra cosa.
 - **Kilos y libras** (`core/units.ts`). Se guarda siempre en kilos. Para mostrar o escribir un peso usa las ayudas de `data/store.ts` (`kgText`, `volText`, `unit`), nunca «kg» escrito a mano.
 - **Juntar ejercicios** (`core/join.ts`). Si alguien creó o importó un ejercicio que ahora viene en la biblioteca (`twinOf`: se llama igual y se anota parecido), se ve con su movimiento y se ofrece juntarlo. Nunca se junta solo: la persona elige, se guarda una copia antes y se puede deshacer.
 
@@ -62,14 +63,14 @@ Si algo nuevo necesita una regla, súmala aquí en su tema. Este archivo no llev
 - **Las pestañas se pasan con el dedo** (`ui/swipe.ts`). Lo que se mueve de lado por su cuenta (gráficos, filas de chips, deslizadores) lleva `data-nodrag` o se desplaza solo, y ahí el gesto no parte. Bajo unos `Segments`, el contenido va dentro de `<Slide>`.
 - **Listas largas** en dos pasos (`List` en `screens/exercises.tsx`): primero lo que cabe en la pantalla y, terminado el movimiento, el resto.
 - Textos: frases normales, sin mayúsculas sostenidas, sin puntos medios entre datos, sin flechas en los botones. Los errores dicen qué pasó y qué hacer.
-- Pensado para una mano en 360 a 430 px de ancho, y sin romperse en 320. Lo importante queda abajo, al alcance del pulgar. `tests/medidas.test.mjs` recorre 39 pantallas en tres teléfonos y falla si algo queda cortado, encimado, fuera de la escala o difícil de tocar.
+- Pensado para una mano en 360 a 430 px de ancho, y sin romperse en 320. Lo importante queda abajo, al alcance del pulgar. `tests/medidas.test.mjs` recorre 41 pantallas en tres teléfonos y falla si algo queda cortado, encimado, fuera de la escala o difícil de tocar.
 - El maniquí no tiene cara.
 - **Tocar y que pase algo.** Todo lo que parece un botón responde al momento: si va a demorar, dice qué está haciendo, y si no hay nada que hacer, no se muestra. `medidas.test.mjs` falla si algo que se ve no se puede tocar. Abrir una página que ya está abierta más abajo vuelve a ella.
 - Los colores y medidas están en `:root`, en `src/base.css`. `src/styles.css` solo junta las hojas.
 
 ## Accesibilidad
 - Las opciones viven en `profile.access` (solo lo que cambió) y se aplican desde `ui/acceso.ts`. La página es `screens/acceso.tsx`.
-- **Tamaño** cambia `--zoom`, que multiplica a `--u`: crecen letra, botones y recuadros juntos. Por eso las medidas van en puntos y no en px. Con «Muy grande» quedan 312 puntos a lo ancho: si una pantalla nueva no cabe ahí, arréglala en ella. `tests/acceso.test.mjs` recorre las 39.
+- **Tamaño** cambia `--zoom`, que multiplica a `--u`: crecen letra, botones y recuadros juntos. Por eso las medidas van en puntos y no en px. Con «Muy grande» quedan 312 puntos a lo ancho: si una pantalla nueva no cabe ahí, arréglala en ella. `tests/acceso.test.mjs` recorre las 41.
 - **Más contraste** cambia los colores de `:root` en `.hc`. Usa siempre las variables: un color escrito a mano no cambia.
 - **Nada parpadea** más de tres veces por segundo, ni con «Menos movimiento», que deja las animaciones sin fin en una sola vuelta.
 - Lo que queda tapado por otra página u hoja lleva `inert`, y todo botón sin texto lleva `aria-label`.

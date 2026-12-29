@@ -13,7 +13,7 @@ export async function apkShare(o: { title?: string; text?: string; name?: string
 export async function apkSave(name: string, data: Blob): Promise<boolean | null> { if (!has('Filesystem')) return null; try { await call('Filesystem', 'writeFile', { path: `LightW/${name}`, data: await b64(data), directory: 'DOCUMENTS', recursive: true }); return true; } catch { return apkShare({ name, data }); } }
 
 // ---- avisos: uno por tema, y el nuevo reemplaza al anterior ----
-export const NOTE = { rest: 1, water: 2 }; let allowed = false;
+export const NOTE = { rest: 1, water: 2, open: 3 }; let allowed = false;
 export const canNote = () => has('LocalNotifications'), noteOk = () => allowed;
 export async function askNote(ask = false): Promise<boolean> { if (!canNote()) return false; try { allowed = (await call('LocalNotifications', ask ? 'requestPermissions' : 'checkPermissions')).display === 'granted'; } catch { allowed = false; } return allowed; }
 /** Deja un aviso para una hora; con `at` en 0, lo quita. */

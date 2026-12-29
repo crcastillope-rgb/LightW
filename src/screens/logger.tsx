@@ -1,14 +1,15 @@
 /** Entrenar: un ejercicio por página, meta del día arriba, descanso y botón grande abajo. */
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { advise } from '../core/coach';
-import { clock, duration, fmtTime, MIN, plural } from '../core/util';
+import { isOdd, marksOf, QUIET, review, whenText, whyText } from '../core/hora';
+import { clock, duration, fmtTime, HOUR, MIN, plural } from '../core/util';
 import { editLive, ex, index, kgText, live, prefs, profile, routines, unit } from '../data/store';
-import { addExercises, addSet, addWarmup, begin, beginRoutine, discard, doneCount, finish, ghost, livePR, missing, moveItem, nextSet, pending, removeItem, removeSet, replaceItem, setField, setTag, setText, toggleSet, totals } from '../data/session';
+import { addExercises, addSet, addWarmup, begin, beginRoutine, discard, doneCount, finish, ghost, livePR, missing, moveItem, nextSet, pending, removeItem, removeSet, replaceItem, setField, setTag, setText, stale, toggleSet, totals, usual } from '../data/session';
 import { adjustRest, keepAwake, skipRest, startRest, wakeAudio } from '../ui/device';
 import { closePad, Keypad, pad } from '../ui/keypad';
 import { ask, Button, clearToast, cx, Icon, IconButton, menu, nice, prompt, Roll, SheetTop, toast, useClock, now } from '../ui/kit';
 import { buzz, calm, flipList, play, pulse, S } from '../ui/motion';
-import { close, closeKey, hasKey, openPage, openSheet, useLayer } from '../ui/nav';
+import { close, closeKey, hasKey, openPage, openSheet, topLayer, useLayer } from '../ui/nav';
 import { Pic } from '../ui/pic';
 import { edit, SetTable, shake, stamp, type SetsApi } from '../ui/sets';
 import { Sortable } from '../ui/sortable';
@@ -19,11 +20,13 @@ import { warmArena } from '../games/arena';
 import { snapWorkout } from './camera';
 import { RestWall, socialOn } from './community';
 import { DuoBanner } from './duo';
+import { askHours } from './hora';
 import { openSummary } from './summary';
 import { goalOf, hold, HoldBar, startHold } from './hold';
+import { rec } from '../ruta/rec';
 
 export const openLogger = (from?: Element | null) => openPage(() => <Logger />, { key: 'log', from, cls: 'log', label: 'Entreno en curso' });
-async function free(): Promise<boolean> { const l = live.value; if (!l) return true; const v = await ask('Ya tienes un entreno en curso', `«${nice(l.name)}», empezado a las ${fmtTime(l.start)}.`, [{ value: 'go', label: 'Seguir con ese', main: true }, { value: 'drop', label: 'Descartarlo y empezar otro', bad: true }]); if (v === 'go') openLogger(); if (v !== 'drop') return false; const undo = discard(); toast('Entreno descartado', 'Deshacer', undo); return true; }
+async function free(): Promise<boolean> { const l = live.value; if (!l) return true; const old = stale(l) && totals(l).any, v = await ask('Ya tienes un entreno en curso', `«${nice(l.name)}», empezado ${whenText(l.start, Date.now())}.`, [...(old ? [{ value: 'end', label: 'Terminarlo', main: true }] : []), { value: 'go', label: 'Seguir con ese', main: !old }, { value: 'drop', label: 'Descartarlo y empezar otro', bad: true }]); if (v === 'go') openLogger(); if (v === 'end') void end(true); if (v !== 'drop') return false; const undo = discard(); toast('Entreno descartado', 'Deshacer', undo); return true; }
 export async function startRoutine(id: string, from?: Element | null) { const r = routines.value[id]; if (!r || !(await free())) return; wakeAudio(); clearToast(); beginRoutine(r); buzz('ok'); openLogger(from); }
 export async function startEmpty(from?: Element | null) { if (!(await free())) return; wakeAudio(); begin('Entreno libre', []); openLogger(from); }
 export async function startItems(name: string, items: any[], rid?: string, from?: Element | null) { if (!(await free())) return; wakeAudio(); begin(name, items, rid); buzz('ok'); openLogger(from); }
@@ -95,15 +98,27 @@ function openOverview() {
   const B = () => { const l = live.value, box = useRef<HTMLDivElement>(null), layer = useLayer(); if (!l) return null; return <><SheetTop title="Todo el entreno" text={(() => { const t = totals(l); return `${t.ok} de ${t.all} series hechas`; })()} /><div class="ov" data-scroll ref={box}><Sortable items={l.items} keyOf={(x, i) => x.ex + i} onMove={moveItem} render={(it, i, handle) => <div class={cx('ov-r', i === (l.cur || 0) && 'on', it.ss != null && 'ss')} data-key={it.ex + i}><button type="button" class="ov-b" onClick={() => { close(layer!); goTo(i, false); }}><Pic e={ex(it.ex)} /><span><b>{ex(it.ex).name}</b><small>{doneCount(it)} de {plural(it.sets.length, 'serie', 'series')}</small></span></button><IconButton icon="x" label={`Quitar ${ex(it.ex).name}`} s={18} onClick={() => { const f = flipList(box.current), undo = removeItem(i); f(); toast('Ejercicio quitado', 'Deshacer', undo); }} />{handle}</div>} /></div><div class="ask-b"><Button wide icon="note" onClick={async () => { const v = await prompt('Nota del entreno', live.value?.note || '', { label: 'Nota', area: true, placeholder: 'Cómo te sentiste, qué cambiar…' }); if (v != null) editLive(q => { if (v.trim()) q.note = v.trim(); else delete q.note; }); }}>{l.note ? 'Editar nota del entreno' : 'Nota del entreno'}</Button><Button wide kind="bad" onClick={async () => { if ((await ask('¿Descartar el entreno?', 'No se guardará nada de lo que anotaste hoy.', [{ value: 'y', label: 'Descartar', bad: true }, { value: 'n', label: 'Seguir entrenando' }])) !== 'y') return; const undo = discard(); toast('Entreno descartado', 'Deshacer', undo); }}>Descartar entreno</Button></div></>; };
   openSheet(() => <B />, { label: 'Todo el entreno', key: 'ov' });
 }
-/** Cierre: pregunta por lo que falta y por la hora si quedó abierto de más. */
-async function end() {
-  closePad(); const l = live.value; if (!l) return; const t = totals(l); if (!t.any) { const v = await ask('Todavía no marcas ninguna serie', undefined, [{ value: 'go', label: 'Seguir entrenando', main: true }, { value: 'x', label: 'Descartar entreno', bad: true }]); if (v === 'x') { const undo = discard(); toast('Entreno descartado', 'Deshacer', undo); } return; }
-  if (t.ok < t.all) { const v = await ask(`Te faltan ${plural(t.all - t.ok, 'serie', 'series')}`, 'Se guarda solo lo que marcaste.', [{ value: 'go', label: 'Terminar igual', main: true }, { value: 'no', label: 'Seguir entrenando' }]); if (v !== 'go') return; }
-  let at = Date.now(); if (l.last && at - l.last > 25 * MIN) { const v = await ask('¿A qué hora terminaste?', `Tu última serie fue a las ${fmtTime(l.last)}.`, [{ value: 'last', label: `A las ${fmtTime(l.last + MIN)}, ${duration(l.last + MIN - l.start)} de entreno`, main: true }, { value: 'now', label: `Recién, ${duration(at - l.start)}` }]); if (!v) return; if (v === 'last') at = l.last + MIN; }
-  skipRest(); const w = finish(at); if (!w) return; buzz('pr'); if (hasKey('log')) closeKey('log'); setTimeout(() => openSummary(w.id, true), 260);
+/** Cierre: pregunta por lo que falta y revisa la hora. Si calza, no molesta. `back` = volvió a la app y el entreno seguía abierto. */
+export async function end(back = false) {
+  closePad(); const l = live.value; if (!l) return; const t = totals(l), t1 = Date.now(), stay = () => { if (!back) return; editLive(q => { q.still = Date.now(); }); if (!hasKey('log')) openLogger(); };
+  if (!t.any) { const v = await ask(back ? '¿Sigues entrenando?' : 'Todavía no marcas ninguna serie', back ? `Empezaste «${nice(l.name)}» ${whenText(l.start, t1)} y no has marcado ninguna serie.` : undefined, [{ value: 'go', label: 'Seguir entrenando', main: true }, { value: 'x', label: 'Descartar entreno', bad: true }]); if (v === 'x') { const undo = discard(); toast('Entreno descartado', 'Deshacer', undo); } else if (v === 'go') stay(); return; }
+  const n = t.all - t.ok, u = usual(l.rid, l.items), h = review(l.start, marksOf(l.items), t1, u.ms, l.still, back ? 4 * MIN : QUIET); let at = { start: l.start, end: t1 }; const odd = back || isOdd(h);
+  if (odd) {
+    const why = whyText(h, l.start, t1, u.known ? u.ms : undefined), v = await askHours({ title: back ? '¿Ya terminaste?' : 'Revisa la hora', text: back ? `«${nice(l.name)}» sigue abierto. ${why}` : why, note: n > 0 ? `${n === 1 ? 'Falta 1 serie' : `Faltan ${n} series`} por marcar: se guarda solo lo que marcaste.` : undefined, start: h.start, end: h.end, ok: 'Guardar entreno', no: 'Seguir entrenando',
+      guesses: [h.last != null && { label: `Última serie, ${fmtTime(h.last + MIN)}`, start: h.start, end: h.last + MIN }, u.known && { label: `Lo de siempre, ${duration(u.ms)}`, start: h.start, end: Math.min(t1, h.start + u.ms) }, t1 - h.start < 8 * HOUR && { label: `Recién, ${fmtTime(t1)}`, start: h.start, end: t1 }, h.first != null && { label: `Desde las ${fmtTime(l.start)}`, start: l.start, end: h.end }] });
+    if (v === 'no') stay(); if (!v || v === 'no' || live.value?.id !== l.id) return; at = v;
+  } else if (n > 0) { const v = await ask(`Te ${n === 1 ? 'falta 1 serie' : `faltan ${n} series`}`, 'Se guarda solo lo que marcaste.', [{ value: 'go', label: 'Terminar igual', main: true }, { value: 'no', label: 'Seguir entrenando' }]); if (v !== 'go') return; }
+  skipRest(); const w = finish(at.end, at.start, odd); if (!w) return; buzz('pr'); if (hasKey('log')) closeKey('log'); setTimeout(() => openSummary(w.id, true), 260);
 }
+let asked = 0, again = 0;
+/** Un entreno que quedó abierto: al volver a la app, o si pasa mucho rato sin tocarlo, pregunta si ya terminó. */
+export function checkOpen() {
+  clearTimeout(again); const l = live.peek(), t = Date.now(); if (!l || document.hidden || rec.peek() || (l.rest?.end || 0) > t || t - asked < 10 * MIN || !stale(l, t)) return; /* hay otra cosa encima: espera su turno */ if (topLayer.peek()?.kind === 'sheet' || hasKey('rest')) { again = window.setTimeout(checkOpen, 1500); return; }
+  asked = t; keepAwake(false); /* mientras no conteste, la pantalla se puede apagar */ void end(true).then(() => { asked = Date.now(); if (live.peek() && hasKey('log')) keepAwake(true); });
+}
+export function setupOpen() { setTimeout(checkOpen, 1200); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkOpen, 500); }); setInterval(checkOpen, 6e4); }
 /** Barrita flotante con el entreno en curso, cuando no estás en la pantalla de entrenar. */
 export function MiniPlayer() {
   useClock(); const l = live.value, r = useRef<HTMLButtonElement>(null); useEffect(() => { pulse(r.current); }, [!!l]); if (!l) return null; const left = (l.rest?.end || 0) - now.value, t = totals(l);
-  return <button type="button" class={cx('mp', left > 0 && 'resting')} data-card ref={r} onClick={e => openLogger(e.currentTarget)}><i style={{ transform: `scaleX(${left > 0 ? left / Math.max(1, l.rest!.total) : t.all ? t.ok / t.all : 0})` }} /><span><b>{nice(l.name)}</b><small>{left > 0 ? 'Descanso' : `${t.ok} de ${t.all} series`}</small></span><em><Roll v={clock(left > 0 ? left : now.value - l.start)} /></em><Icon n="up" s={20} w={2.8} /></button>;
+  return <button type="button" class={cx('mp', left > 0 && 'resting')} data-card ref={r} onClick={e => openLogger(e.currentTarget)}><i style={{ transform: `scaleX(${left > 0 ? left / Math.max(1, l.rest!.total) : t.all ? t.ok / t.all : 0})` }} /><span><b>{nice(l.name)}</b><small>{left > 0 ? 'Descanso' : stale(l, now.value) ? '¿Olvidaste terminar?' : `${t.ok} de ${t.all} series`}</small></span><em><Roll v={clock(left > 0 ? left : now.value - l.start)} /></em><Icon n="up" s={20} w={2.8} /></button>;
 }

@@ -4,8 +4,9 @@ import { signal, effect } from '@preact/signals';
 import { live, editLive, flush, profile, setLive, ex } from '../data/store';
 import { nudgeIn, sipNow, waterGoal, waterPrefs, waterToday } from '../data/agua';
 import { litres } from '../core/agua';
-import { nextSet, setTag } from '../data/session';
-import { clone, dayKey } from '../core/util';
+import { nextSet, setTag, totals } from '../data/session';
+import { IDLE } from '../core/hora';
+import { clone, dayKey, fmtTime, MIN } from '../core/util';
 import { apkAwake, apkSave, apkShare, askNote, canNote, has, inShell, NOTE, note, noteOk } from './apk';
 import { restOver } from './acceso';
 import { buzz } from './motion';
@@ -31,7 +32,7 @@ export function skipRest() { editLive(l => (l.rest = null)); hush(); }
 /** Mantiene sonido, vibración y aviso al día con el descanso guardado. */
 export function setupRest() {
   let last = 0; effect(() => { const r = live.value?.rest, end = r?.end || 0; if (end === last) return; last = end; clearTimeout(endT); hush(); sync(); const left = end - Date.now(); if (left <= 0) return; beepIn(left / 1000); endT = window.setTimeout(() => { buzz('pr'); restOver(); setTimeout(() => { if (live.value?.rest?.end === end) editLive(l => (l.rest = null)); }, 2500); }, left); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) sync(true); else clear(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) sync(true); else clear(); }); setupLeft();
 }
 /** Aviso de agua. Con la app a la vista es un mensaje dentro de ella; si no, una notificación con un botón que anota el vaso. */
 export function tellWater(inApp: () => void) { if (!document.hidden) { inApp(); return; } if (canNote()) { if (notifyOn()) note(NOTE.water, Date.now() + 1500, 'Toma un vaso de agua', glass().text); return; } if (notifyOn() && reg?.active) try { reg.active.postMessage({ t: 'agua', at: Date.now(), ...glass() }); } catch { /* sin aviso */ } }
@@ -39,6 +40,12 @@ const glass = () => ({ ml: waterPrefs.peek().cup, text: `Llevas ${litres(waterTo
 /** Al salir de la app, si el próximo aviso está cerca se lo deja encargado al navegador; al volver, se quita. */
 export function setupWater() {
   document.addEventListener('visibilitychange', () => { if (canNote()) { const w = document.hidden && notifyOn() ? nudgeIn() : null; note(NOTE.water, w != null ? Date.now() + w : 0, 'Toma un vaso de agua', glass().text); return; } if (!notifyOn() || !reg?.active) return; const w = document.hidden ? nudgeIn() : null; try { reg.active.postMessage({ t: 'agua', at: w != null && w < 15 * 6e4 ? Date.now() + w : 0, ...glass() }); } catch { /* sin aviso */ } if (!document.hidden) reg.getNotifications?.({ tag: 'agua' }).then(l => l.forEach(n => n.close())).catch(() => {}); });
+}
+
+/** Al salir con todas las series hechas y sin terminar, queda un aviso para volver a cerrarlo. En la APK, que puede avisar cerrada, también si pasa mucho rato sin volver. */
+function setupLeft() {
+  document.addEventListener('visibilitychange', () => { const l = live.peek(), t = l && totals(l), out = document.hidden && notifyOn() && !!t?.any, done = out && t!.ok >= t!.all, text = !out ? '' : `«${l!.name}»: ${done ? 'hiciste todas las series' : `tu última serie fue a las ${fmtTime(l!.last || l!.start)}`}. Toca para guardarlo.`;
+    if (canNote()) { note(NOTE.open, !out ? 0 : done ? Date.now() + 2 * MIN : Math.max(Date.now() + MIN, l!.updated + IDLE), done ? 'Te falta terminar el entreno' : '¿Ya terminaste tu entreno?', text); return; } try { reg?.active?.postMessage({ t: 'abierto', text: done ? text : '', wait: MIN }); } catch { /* sin aviso */ } });
 }
 
 /** Midiendo una ruta y la app dejó de estar a la vista: el navegador ya no entrega la ubicación, así que se avisa. */

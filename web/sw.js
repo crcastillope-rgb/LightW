@@ -22,10 +22,13 @@ async function step(g) {
   if (seen) await shut(); else await self.registration.showNotification('Descanso: ' + mmss(left), { ...N, body, silent: true }); const d = Math.round(left / 1000); return d > 0 ? left - (d - 0.5) * 1000 + 30 : left + 30;
 }
 async function loop(g) { for (;;) { const w = await q(() => step(g)); if (!(w >= 0)) return; await sleep(w); } }
-self.addEventListener('message', e => { const d = e.data; if (d === 'skip') { self.skipWaiting(); return; } if (d && d.t === 'agua') { e.waitUntil(thirst(d)); return; } if (d && d.t === 'ruta') { e.waitUntil(lost(d)); return; } if (!d || d.t !== 'rest') return; const g = ++G, end = +d.end || 0; R = end > Date.now() - 6e4 ? { end, nx: String(d.nx || '').slice(0, 120), tip: String(d.tip || '').slice(0, 60) } : null; e.waitUntil(R ? loop(g) : q(shut)); });
+self.addEventListener('message', e => { const d = e.data; if (d === 'skip') { self.skipWaiting(); return; } if (d && d.t === 'agua') { e.waitUntil(thirst(d)); return; } if (d && d.t === 'ruta') { e.waitUntil(lost(d)); return; } if (d && d.t === 'abierto') { e.waitUntil(left(d)); return; } if (!d || d.t !== 'rest') return; const g = ++G, end = +d.end || 0; R = end > Date.now() - 6e4 ? { end, nx: String(d.nx || '').slice(0, 120), tip: String(d.tip || '').slice(0, 60) } : null; e.waitUntil(R ? loop(g) : q(shut)); });
 /* ---- ruta: el navegador deja de medir si la app no está a la vista ---- */
 let T = 0;
 async function lost(d) { const g = ++T; if (!d.text) { (await self.registration.getNotifications({ tag: 'ruta' })).forEach(n => n.close()); return; } await sleep(2500); if (g !== T || (await wins()).some(c => c.visibilityState === 'visible')) return; await self.registration.showNotification('Tu ruta no se está midiendo', { tag: 'ruta', icon: 'icon-192.png', badge: 'badge-96.png', body: String(d.text).slice(0, 90), vibrate: [250, 120, 250] }); }
+/* ---- entreno abierto: hizo todas las series y salió sin terminarlo ---- */
+let O = 0;
+async function left(d) { const g = ++O; if (!d.text) { (await self.registration.getNotifications({ tag: 'abierto' })).forEach(n => n.close()); return; } await sleep(Math.min(+d.wait || 0, 12e4)); if (g !== O || (await wins()).some(c => c.visibilityState === 'visible')) return; await self.registration.showNotification('Te falta terminar el entreno', { tag: 'abierto', icon: 'icon-192.png', badge: 'badge-96.png', body: String(d.text).slice(0, 140) }); }
 /* ---- agua ---- */
 let W = 0;
 async function thirst(d) {
