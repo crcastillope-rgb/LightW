@@ -10,3 +10,9 @@ __pycache__/
 *respaldo*.json
 # versión para publicar en Claude
 artefacto/
+# lo que se arma al crear la APK, y su llave
+apk/node_modules/
+apk/android/
+apk/llave.*
+!apk/llave.mjs
+*.apk

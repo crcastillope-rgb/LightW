@@ -1,18 +1,22 @@
 {
   "name": "lightw",
-  "version": "4.3.0",
+  "version": "5.0.0",
   "description": "LightW: registro de gimnasio con metas, descanso, progreso y maniquí 3D",
   "scripts": {
     "build": "node build.mjs",
     "check": "tsc -p tsconfig.json",
     "unit": "node tests/unit.mjs",
-    "test": "npm run check && npm run unit && node --test --test-reporter=spec tests/e2e.test.mjs tests/pwa.test.mjs tests/social.test.mjs tests/comunidad.test.mjs tests/comida.test.mjs tests/persona.test.mjs tests/agua.test.mjs tests/descanso.test.mjs tests/medidas.test.mjs",
+    "test": "npm run check && npm run unit && node --test --test-reporter=spec tests/e2e.test.mjs tests/pwa.test.mjs tests/social.test.mjs tests/comunidad.test.mjs tests/comida.test.mjs tests/persona.test.mjs tests/agua.test.mjs tests/descanso.test.mjs tests/rutas.test.mjs tests/apk.test.mjs tests/medidas.test.mjs",
     "hoja": "node tools/render/shots.mjs hoja",
     "fotos": "node tools/render/shots.mjs todo && python3 tools/render/assets.py tmp-build/shots"
   },
   "license": "UNLICENSED",
   "dependencies": {
+    "@mapbox/vector-tile": "^3.0.0",
     "@preact/signals": "^2.12.0",
+    "maplibre-contour": "^0.2.0",
+    "maplibre-gl": "^6.23.1",
+    "pbf": "^5.2.1",
     "preact": "^11.3.0",
     "three": "^0.170.0"
   },

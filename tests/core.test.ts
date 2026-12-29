@@ -75,7 +75,7 @@ test('importa el archivo de ejemplo de Hevy', () => {
   assert.equal(fixText('MÃ¡quina'), 'Máquina'); assert.equal(dayKey(parseDate('10 dic 2026, 20:24')), '2026-12-10'); assert.equal(dayKey(parseDate('2026-12-10 20:24')), '2026-12-10');
 });
 test('biblioteca, búsqueda, alternativas y planes', () => {
-  assert.equal(LIBRARY.length, 151); for (const e of LIBRARY) { assert.ok(e.anim && e.main.length && e.steps.length, e.id); } assert.equal(search(LIBRARY, 'press banca')[0].group, 'pecho'); assert.equal(search(LIBRARY, 'sentadilla')[0].id, 'squat'); assert.ok(search(LIBRARY, 'biceps polea').some(e => e.id === 'cable_curl'));
+  assert.equal(LIBRARY.length, 154); for (const e of LIBRARY) { assert.ok(e.anim && e.main.length && e.steps.length, e.id); } assert.equal(search(LIBRARY, 'press banca')[0].group, 'pecho'); assert.equal(search(LIBRARY, 'sentadilla')[0].id, 'squat'); assert.ok(search(LIBRARY, 'biceps polea').some(e => e.id === 'cable_curl'));
   assert.ok(similar(BY_ID.get('bench')!, LIBRARY).some(e => e.id === 'db_bench')); assert.ok(!similar(BY_ID.get('bench')!, LIBRARY).some(e => e.id === 'squat')); for (const p of PROGRAMS) { assert.equal(p.plan.flatMap(x => x.days).length, p.days); for (const x of programRoutines(p, 0, id => r(id).metric)) for (const i of x.items) assert.ok(BY_ID.has(i.ex), i.ex); }
 });
 test('cada nombre lleva a un solo ejercicio', () => {
@@ -85,6 +85,7 @@ test('los ejercicios de la 4.1 se encuentran por su nombre y al importar', () =>
   const uno = (q: string) => search(LIBRARY, q)[0]?.id, trae = (n: string) => ALIAS.get(norm(n));
   assert.ok(search(LIBRARY, 'cuello').length >= 5); assert.equal(uno('sentadilla frontal'), 'front_squat'); assert.equal(uno('press arnold'), 'arnold'); assert.equal(uno('pesa rusa'), 'kb_swing'); assert.equal(uno('burpee'), 'burpee');
   for (const [n, id] of [['Lying Neck Curls (Weighted)', 'neck_flex'], ['Lying Neck Extension (Weighted)', 'neck_ext'], ['Front Squat', 'front_squat'], ['Goblet Squat', 'goblet'], ['Arnold Press (Dumbbell)', 'arnold'], ['Chin Up', 'chinup'], ['Sumo Deadlift', 'sumo_dl'], ['Ab Wheel', 'ab_wheel'], ['Rowing Machine', 'rower'], ['Upright Row (Barbell)', 'upright_row']]) assert.equal(trae(n), id, n);
+  for (const [n, id] of [['Running', 'run_out'], ['Hiking', 'hike'], ['Trekking', 'trek'], ['Treadmill', 'run'], ['Senderismo', 'hike']]) assert.equal(trae(n), id, n);
   assert.equal(trae('Bench Press (Barbell)'), 'bench'); assert.equal(trae('Squat (Barbell)'), 'squat'); assert.equal(trae('Deadlift (Barbell)'), 'deadlift');
 });
 test('el cardio nuevo de Hevy entra en minutos', () => {
@@ -122,4 +123,13 @@ test('en libras el consejo propone pesos que existen en libras', () => {
   const K = (kg: number): Workout => ({ id: 'k', name: 'x', start: Date.now() - 5 * 864e5, end: Date.now(), items: [{ ex: 'bench', sets: [S(0, 0), S(0, 0)].map(() => ({ kind: 'normal' as const, kg, reps: 6 })) }] }), hk = buildIndex({ k: K(62.5) }, id => resolve(id, {}), 80).byEx.get('bench')!, q = advise(e, hk, [{ kind: 'warmup', kg: 40, reps: 8 }, { kind: 'normal', reps: 8 }], '6–8', undefined, Date.now(), 'lb'); assert.match(q.title, /140 lb × 7/); assert.match(q.why, /137,8 lb/); assert.equal(toUnit(q.sets[1]!.kg!, 'lb'), 140); assert.equal(toUnit(q.sets[0]!.kg!, 'lb'), 90); assert.equal(fit(60, 'kg'), 60); assert.equal(toUnit(fit(60, 'lb'), 'lb'), 130); assert.equal(toUnit(fit(5, 'lb'), 'lb'), 10); assert.equal(fit(fromUnit(52.5, 'lb'), 'lb'), fromUnit(52.5, 'lb'));
   const k = advise(e, h, [{ kind: 'normal', reps: 8 }], '8–12'); assert.match(k.title, /kg/); const p = cleanProfile({ unit: 'lb', platesLb: [45, 25, -1], ex: { bench: { unit: 'kg' }, squat: { unit: 'otra' } } }); assert.equal(p.unit, 'lb'); assert.deepEqual(p.platesLb, [45, 25]); assert.deepEqual(p.ex, { bench: { unit: 'kg' } }); assert.equal(cleanProfile({}).unit, undefined);
   assert.equal(goalText({ id: 'g', ex: 'bench', kg: fromUnit(225, 'lb'), reps: 5, created: 1 }, e, 'lb'), '225 lb × 5');
+});
+test('una ruta se guarda limpia, y si viene mal el entreno no se pierde', () => {
+  const r = { sport: 'trekking', m: 6040, mv: 8160, up: 1536, dn: 67, hi: 2317, lo: 849, line: 'ukr_HwhqdA', km: [1268, 1272], top: [[1000, 300]], src: 'web', otra: 1 }, w = (route: unknown) => ({ id: 'a', name: 'X', start: T0, end: T0 + 36e5, items: [{ ex: 'trek', sets: [{ kind: 'normal', mins: 136, km: 6.04 }] }], route }), una = (x: unknown) => toData({ workouts: [w(x)] }).workouts.a;
+  const { otra: _o, ...bien } = r; assert.deepEqual(una(r).route, bien); const d = toData({ workouts: [w(r)] }); assert.deepEqual(readBackup(makeBackup(d)).data.workouts.a.route, bien, 'va en el respaldo');
+  for (const x of [null, 5, 'x', {}, { sport: 'volar', m: 5 }, { sport: 'correr' }, { sport: 'correr', m: -4 }, { sport: 'correr', m: 'mucho' }]) { const e = una(x); assert.equal(e.route, undefined); assert.equal(e.items[0].sets[0].km, 6.04, 'queda como entreno normal'); }
+  assert.deepEqual(una({ sport: 'correr', m: 900, km: ['a', null, 300], top: 'no', src: 'marte' }).route, { sport: 'correr', m: 900, mv: 0, km: [300] });
+});
+test('preferencias de las rutas: se leen con cuidado y «no mostrar la partida» no se olvida', () => {
+  const p = (route: unknown) => toData({ profile: { goal: 3, route } }).profile.route; assert.deepEqual(p({ voice: { correr: false, trekking: true, volar: true }, look: 'noche', flat: true, whole: false, last: 'senderismo' }), { voice: { correr: false, trekking: true }, look: 'noche', flat: true, whole: false, last: 'senderismo' }); assert.equal(p({ look: 'rosado', last: 5 }), undefined); assert.equal(p('x'), undefined); assert.equal(p({ whole: true })!.whole, true);
 });

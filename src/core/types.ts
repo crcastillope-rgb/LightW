@@ -1,4 +1,5 @@
 /** Modelo de datos de LightW 2. Todo peso va en kg, toda fecha en milisegundos. */
+import type { Route, Sport } from '../ruta/calc';
 import type { League, Persona } from './motiva';
 import type { Unit } from './units';
 
@@ -16,7 +17,7 @@ export type GameId = (typeof GAME_IDS)[number];
 export type AnyGame = GameId | 'ritmo';
 /** Un descanso hecho dentro de la app: segundos que pasaron entre el aviso y volver, y qué se jugó. */
 export interface RestLog { late: number; g?: AnyGame; pts?: number; reto?: boolean }
-export interface Workout { id: string; name: string; rid?: string; start: number; end: number; /** hora de la última serie */ last?: number; note?: string; items: WorkoutItem[]; /** series hechas ÷ series planificadas */ done?: number; rests?: RestLog[]; /** foto guardada en el teléfono */ photo?: string; /** fotos de antes y después: cómo llegaste y cómo saliste */ pre?: string; post?: string }
+export interface Workout { id: string; name: string; rid?: string; start: number; end: number; /** hora de la última serie */ last?: number; note?: string; items: WorkoutItem[]; /** series hechas ÷ series planificadas */ done?: number; rests?: RestLog[]; /** foto guardada en el teléfono */ photo?: string; /** fotos de antes y después: cómo llegaste y cómo saliste */ pre?: string; post?: string; /** si fue una ruta con ubicación: resumen y trazo en chico. La ruta completa vive aparte, en el teléfono */ route?: Route }
 
 export interface RoutineItem { ex: string; /** segundos; vacío = el de Ajustes */ rest?: number; /** rango de repeticiones, ej. «8–12» */ range?: string; note?: string; ss?: number; sets: SetData[] }
 export interface Routine { id: string; name: string; folder?: string; /** 1 = lunes … 7 = domingo */ days: number[]; order: number; note?: string; created: number; updated: number; items: RoutineItem[] }
@@ -33,8 +34,10 @@ export interface ExercisePrefs { note?: string; bar?: number; step?: number; fav
 export interface Goal { id: string; ex: string; kg?: number; reps?: number; secs?: number; created: number }
 /** Juegos del descanso: encendidos, si se abren solos, el último y tus récords. */
 export interface GamePrefs { on: boolean; auto: boolean; sound: boolean; last?: GameId; best: Partial<Record<AnyGame, number>>; seen: AnyGame[] }
-export interface Profile { rest: number; goal: number; sound: boolean; haptics: boolean; notify: boolean; awake: boolean; coach: boolean; rir: boolean; motion: 'auto' | 'less'; bar: number; plates: number[]; /** en qué se escriben y se muestran los pesos; se guardan siempre en kg */ unit?: Unit; /** discos en libras que hay en el gimnasio */ platesLb?: number[]; backup?: number; ex: Record<string, ExercisePrefs>; imported?: string; seen?: string; name?: string; goals?: Goal[]; games: GamePrefs; water?: WaterPrefs; /** tu personaje, sus skins y las piezas ganadas */ me?: Persona; /** ranking con amigos que se pasan su semana por enlace */ league?: League; /** no ofrecer la foto de antes y después */ noDuo?: boolean }
+export interface Profile { rest: number; goal: number; sound: boolean; haptics: boolean; notify: boolean; awake: boolean; coach: boolean; rir: boolean; motion: 'auto' | 'less'; bar: number; plates: number[]; /** en qué se escriben y se muestran los pesos; se guardan siempre en kg */ unit?: Unit; /** discos en libras que hay en el gimnasio */ platesLb?: number[]; backup?: number; ex: Record<string, ExercisePrefs>; imported?: string; seen?: string; name?: string; goals?: Goal[]; games: GamePrefs; water?: WaterPrefs; /** tu personaje, sus skins y las piezas ganadas */ me?: Persona; /** ranking con amigos que se pasan su semana por enlace */ league?: League; /** no ofrecer la foto de antes y después */ noDuo?: boolean; route?: RoutePrefs }
 
+/** Rutas: `voice` = decir cada kilómetro, por actividad; `look` = dibujo del mapa (si falta, según la hora); `flat` = mapa plano; `whole` = al compartir, mostrar también la partida y la llegada (si falta: al correr se borran; en el cerro, no). */
+export interface RoutePrefs { voice?: Partial<Record<Sport, boolean>>; look?: 'dia' | 'noche' | 'foto'; flat?: boolean; whole?: boolean; last?: Sport }
 /** Agua de un día: total en ml y, en los últimos días, cada vez que tomó: [minuto del día, ml]. */
 export interface WaterDay { ml: number; l?: [number, number][] }
 export type WaterLog = Record<string, WaterDay>;
